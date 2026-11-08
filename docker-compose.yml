@@ -59,6 +59,18 @@ services:
       - reviews_data:/data/db
       - ./domains/reviews/init:/docker-entrypoint-initdb.d:ro
 
+  reviews_api:
+    build: ./domains/reviews/service
+    container_name: reviews_api
+    restart: unless-stopped
+    networks: [ mesh-net ]
+    environment:
+      MONGO_URI: mongodb://reviews_db:27017
+    ports: ["8000:8000"]
+    depends_on:
+      reviews_db:
+        condition: service_healthy
+
 networks:
   mesh-net:
 
