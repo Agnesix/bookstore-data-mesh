@@ -40,9 +40,28 @@ services:
       - inventory_data:/var/lib/postgresql/data
       - ./domains/inventory/init:/docker-entrypoint-initdb.d:ro
 
+  # Domain: Reviews (MongoDB)
+  reviews_db:
+    image: mongo:${MONGO_VERSION}
+    restart: unless-stopped
+    networks: [ mesh-net ]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    command:
+      - --wiredTigerCacheSizeGB
+      - "0.25"
+    container_name: reviews_db
+    ports: ["127.0.0.1:27017:27017"]
+    volumes:
+      - reviews_data:/data/db
+
 networks:
   mesh-net:
 
 volumes:
   sales_data:
   inventory_data:
+  reviews_data:
