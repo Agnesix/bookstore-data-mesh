@@ -1,0 +1,10 @@
+.env
+_old/
+.idea/
+__pycache__/
+*.pyc
+*.duckdb
+*.duckdb.wal
+evidence/node_modules/
+evidence/.evidence/
+evidence/build/
