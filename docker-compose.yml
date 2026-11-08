@@ -1,0 +1,48 @@
+# Data mesh bookstore
+name: bookstore-mesh
+
+# Shared settings for every domain database
+x-domain-db: &domain-db
+  image: postgres:${POSTGRES_VERSION}
+  restart: unless-stopped
+  networks: [mesh-net]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+
+services:
+
+  # Domain: Sales (PostgreSQL)
+  sales_db:
+    <<: *domain-db
+    container_name: sales_db
+    environment:
+      POSTGRES_DB: sales
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports: ["5433:5432"]
+    volumes:
+      - sales_data:/var/lib/postgresql/data
+      - ./domains/sales/init:/docker-entrypoint-initdb.d:ro
+
+  # Domain: Inventory (PostgreSQL)
+  inventory_db:
+    <<: *domain-db
+    container_name: inventory_db
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports: ["5434:5432"]
+    volumes:
+      - inventory_data:/var/lib/postgresql/data
+      - ./domains/inventory/init:/docker-entrypoint-initdb.d:ro
+
+networks:
+  mesh-net:
+
+volumes:
+  sales_data:
+  inventory_data:
