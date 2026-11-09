@@ -27,6 +27,30 @@ def health():
 
 
 @app.get("/reviews", tags=["reviews"])
-def list_reviews():
-    """Returns all reviews."""
-    return list(reviews.find({}, {"_id": 0}))
+def list_reviews(isbn: str | None = None, min_rating: int | None = None):
+    """Returns reviews, optionally only for one book by (?isbn=...) or/and (?min_rating=...)."""
+    query = {}
+    if isbn:
+        query["isbn"] = isbn
+    if min_rating:
+        query["rating"] = {"$gte": min_rating}
+    return list(reviews.find(query, {"_id": 0}))
+
+@app.get("/ratings", tags=["ratings"])
+def book_ratings():
+    """Average rating and number of reviews for every reviewed book."""
+    pipeline = [
+        {"$group": {
+            "_id": "$isbn",
+            "avg_rating": {"$avg": "$rating"},
+            "review_count": {"$sum": 1},
+        }},
+        {"$project": {
+            "_id": 0,
+            "isbn": "$_id",
+            "avg_rating": {"$round": ["$avg_rating", 2]},
+            "review_count": 1,
+        }},
+        {"$sort": {"isbn": 1}},
+    ]
+    return list(reviews.aggregate(pipeline))
