@@ -85,6 +85,36 @@ services:
       reviews_db:
         condition: service_healthy
 
+  sales_api:
+    image: postgrest/postgrest:${POSTGREST_VERSION}
+    container_name: sales_api
+    restart: unless-stopped
+    networks: [ mesh-net ]
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_PASSWORD}@sales_db:5432/sales
+      PGRST_DB_SCHEMAS: dp
+      PGRST_DB_ANON_ROLE: web_anon
+      PGRST_OPENAPI_SERVER_PROXY_URI: http://localhost:3001
+    ports: ["3001:3000"]
+    depends_on:
+      sales_db:
+        condition: service_healthy
+
+  inventory_api:
+    image: postgrest/postgrest:${POSTGREST_VERSION}
+    container_name: inventory_api
+    restart: unless-stopped
+    networks: [ mesh-net ]
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_PASSWORD}@inventory_db:5432/inventory
+      PGRST_DB_SCHEMAS: dp
+      PGRST_DB_ANON_ROLE: web_anon
+      PGRST_OPENAPI_SERVER_PROXY_URI: http://localhost:3002
+    ports: [ "3002:3000" ]
+    depends_on:
+      sales_db:
+        condition: service_healthy
+
 networks:
   mesh-net:
 
