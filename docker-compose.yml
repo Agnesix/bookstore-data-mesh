@@ -22,12 +22,16 @@ services:
       POSTGRES_DB: sales
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+      AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD}
     ports: ["5433:5432"]
     volumes:
       - sales_data:/var/lib/postgresql/data
-      - ./domains/sales/init:/docker-entrypoint-initdb.d:ro
+      - ./domains/sales/init/01_sales_operational.sql:/docker-entrypoint-initdb.d/01_sales_operational.sql:ro
+      - ./domains/sales/init/02_data_products.sql:/docker-entrypoint-initdb.d/02_data_products.sql:ro
+      - ./platform/postgres/99_roles.sh:/docker-entrypoint-initdb.d/99_roles.sh:ro
 
-  # Domain: Inventory (PostgreSQL)
+# Domain: Inventory (PostgreSQL)
   inventory_db:
     <<: *domain-db
     container_name: inventory_db
@@ -35,10 +39,15 @@ services:
       POSTGRES_DB: inventory
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+      AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD}
     ports: ["5434:5432"]
     volumes:
       - inventory_data:/var/lib/postgresql/data
-      - ./domains/inventory/init:/docker-entrypoint-initdb.d:ro
+      - ./domains/inventory/init/01_inventory_operational.sql:/docker-entrypoint-initdb.d/01_inventory_operational.sql:ro
+      - ./domains/inventory/init/02_complete_stock.sql:/docker-entrypoint-initdb.d/02_complete_stock.sql:ro
+      - ./domains/inventory/init/03_data_products.sql:/docker-entrypoint-initdb.d/03_data_products.sql:ro
+      - ./platform/postgres/99_roles.sh:/docker-entrypoint-initdb.d/99_roles.sh:ro
 
   # Domain: Reviews (MongoDB)
   reviews_db:
