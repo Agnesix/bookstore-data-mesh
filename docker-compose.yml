@@ -115,6 +115,24 @@ services:
       sales_db:
         condition: service_healthy
 
+  integration:
+    build: ./platform/integration
+    restart: "no"
+    networks: [ mesh-net ]
+    environment:
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+    volumes:
+      - analytics:/data
+      - ./domains/sellers/data:/sources/sellers:ro
+    depends_on:
+      sales_db:
+        condition: service_healthy
+      inventory_db:
+        condition:  service_healthy
+      reviews_api:
+        condition: service_healthy
+
+
 networks:
   mesh-net:
 
@@ -122,3 +140,4 @@ volumes:
   sales_data:
   inventory_data:
   reviews_data:
+  analytics:
