@@ -2,16 +2,20 @@
 Platform: integration layer (DuckDB).
 
 Builds the analytics database file from the data products of all domains.
-The actual logic lives in build.sql; this script only:
+The actual logic lives in SQL files; this script only:
   1. registers the Postgres credentials (passwords come from environment
      variables, which a .sql file cannot read),
-  2. runs build.sql,
-  3. swaps the finished file into place, so consumers (Superset, Evidence)
+  2. runs the platform's build.sql (1:1 copies of all data products),
+  3. runs the SQL owned by domains that build their own products in
+     DuckDB: every domains/<domain>/duckdb/*.sql file, in name order,
+  4. swaps the finished file into place, so consumers (Superset, Evidence)
      never see a half-built database.
+The platform provides the engine; the domains own the logic.
 
 Every run rebuilds the file from scratch, so the result is always
 reproducible from the sources.
 """
+import glob
 import os
 import time
 
@@ -19,6 +23,7 @@ import duckdb
 
 OUTPUT_PATH = os.getenv("OUTPUT_PATH", "/data/analytics.duckdb")
 BUILD_SQL = os.getenv("BUILD_SQL", "/job/build.sql")
+DOMAINS_DIR = os.getenv("DOMAINS_DIR", "/domains")
 ANALYST_PASSWORD = os.environ["ANALYST_PASSWORD"]
 
 POSTGRES_DOMAINS = {
@@ -49,9 +54,11 @@ def main() -> None:
                 USER 'analyst_ro', PASSWORD {quote(ANALYST_PASSWORD)}
             )""")
 
-    print(f"Running {BUILD_SQL} ...")
-    with open(BUILD_SQL, encoding="utf-8") as f:
-        con.execute(f.read())
+    domain_sql = sorted(glob.glob(os.path.join(DOMAINS_DIR, "*", "duckdb", "*.sql")))
+    for path in [BUILD_SQL] + domain_sql:
+        print(f"Running {path} ...")
+        with open(path, encoding="utf-8") as f:
+            con.execute(f.read())
 
     tables = con.execute("""
         SELECT schema_name, table_name, estimated_size

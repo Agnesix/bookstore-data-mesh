@@ -124,6 +124,7 @@ services:
     volumes:
       - analytics:/data
       - ./domains/sellers/data:/sources/sellers:ro
+      - ./domains:/domains:ro
     depends_on:
       sales_db:
         condition: service_healthy
