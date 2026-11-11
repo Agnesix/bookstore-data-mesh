@@ -21,3 +21,28 @@ FROM read_csv(
 );
 
 COMMENT ON TABLE sellers.salespeople IS 'Salespeople of the bookstore (copy of the Sellers domain CSV file).';
+
+-- ---------------------------------------------------------------------
+-- Domain: SALES (PostgreSQL, schema dp) - copied 1:1)
+-- ---------------------------------------------------------------------
+ATTACH '' AS sales_src (TYPE postgres, SECRET sales_pg, READ_ONLY);
+
+CREATE SCHEMA sales;
+
+CREATE TABLE sales.books AS SELECT * FROM sales_src.dp.books;
+CREATE TABLE sales.sales_lines AS SELECT * FROM sales_src.dp.sales_lines;
+CREATE TABLE sales.sales_by_book AS SELECT * FROM sales_src.dp.sales_by_book;
+CREATE TABLE sales.sales_monthly AS SELECT * FROM sales_src.dp.sales_monthly;
+
+DETACH sales_src;
+
+-- ---------------------------------------------------------------------
+-- Domain: INVENTORY (PostgreSQL, schema dp) - copied 1:1)
+-- ---------------------------------------------------------------------
+ATTACH '' AS inventory_src (TYPE postgres, SECRET inventory_pg, READ_ONLY);
+
+CREATE SCHEMA inventory;
+
+CREATE TABLE inventory.stock_levels AS SELECT * FROM inventory_src.dp.stock_levels;
+
+DETACH inventory_src;

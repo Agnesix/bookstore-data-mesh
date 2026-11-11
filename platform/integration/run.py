@@ -59,7 +59,7 @@ def main() -> None:
         ORDER BY schema_name, table_name""").fetchall()
     for schema, table, _ in tables:
         rows = con.execute(f'SELECT count(*) FROM "{schema}"."{table}"').fetchone()[0]
-        print(f"  {schema}.{table:<20} {rows:>6} rows")
+        print(f"  {schema + '.' + table:<30} {rows:>6} rows")
 
     con.execute("CHECKPOINT")
     con.close()
