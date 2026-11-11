@@ -23,7 +23,7 @@ FROM read_csv(
 COMMENT ON TABLE sellers.salespeople IS 'Salespeople of the bookstore (copy of the Sellers domain CSV file).';
 
 -- ---------------------------------------------------------------------
--- Domain: SALES (PostgreSQL, schema dp) - copied 1:1)
+-- Domain: SALES (PostgreSQL, schema dp) - copied 1:1
 -- ---------------------------------------------------------------------
 ATTACH '' AS sales_src (TYPE postgres, SECRET sales_pg, READ_ONLY);
 
@@ -37,7 +37,7 @@ CREATE TABLE sales.sales_monthly AS SELECT * FROM sales_src.dp.sales_monthly;
 DETACH sales_src;
 
 -- ---------------------------------------------------------------------
--- Domain: INVENTORY (PostgreSQL, schema dp) - copied 1:1)
+-- Domain: INVENTORY (PostgreSQL, schema dp) - copied 1:1
 -- ---------------------------------------------------------------------
 ATTACH '' AS inventory_src (TYPE postgres, SECRET inventory_pg, READ_ONLY);
 
@@ -46,3 +46,16 @@ CREATE SCHEMA inventory;
 CREATE TABLE inventory.stock_levels AS SELECT * FROM inventory_src.dp.stock_levels;
 
 DETACH inventory_src;
+
+-- ---------------------------------------------------------------------
+-- Domain: REVIEWS (REST API of the FastAPI microservice) - copied 1:1
+-- ---------------------------------------------------------------------
+SET force_download = true;
+
+CREATE SCHEMA reviews;
+
+CREATE TABLE reviews.reviews AS SELECT * REPLACE (CAST(created_at AS TIMESTAMP)::DATE AS created_at)
+FROM read_json('http://reviews_api:8000/reviews');
+
+CREATE TABLE reviews.ratings AS SELECT *
+FROM read_json('http://reviews_api:8000/ratings');
