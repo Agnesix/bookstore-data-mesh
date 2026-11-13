@@ -1,0 +1,58 @@
+---
+title: Reviews
+---
+
+The **Reviews** domain collects reader reviews: a rating from 1 to 5, a short
+text, tags and replies from the bookstore. A review is a natural JSON document,
+so the domain stores it in a document database.
+
+| | |
+|---|---|
+| **Owner** | Customer experience team |
+| **Technology** | MongoDB + FastAPI microservice |
+| **Data products** | `/reviews`, `/ratings` |
+| **Interfaces** | REST – [localhost:8000/docs](http://localhost:8000/docs) |
+
+_The Reviews domain exposes its data only through a REST API. Evidence cannot read
+an API directly, so this page uses the copy made by the platform's integration
+layer (DuckDB, schema `reviews`). Book titles come from the Sales domain (`dp.books`)._
+
+## Key figures
+
+```sql totals
+select count(*)                                          as review_count,
+       round(avg(rating), 2)                             as avg_rating,
+       count(distinct isbn)                              as books_reviewed,
+       avg(verified_purchase::int)                       as verified_pct
+from reviews.reviews
+```
+
+<BigValue data={totals} value=review_count   title="Reviews"/>
+<BigValue data={totals} value=avg_rating     title="Average rating"/>
+<BigValue data={totals} value=books_reviewed title="Books reviewed"/>
+<BigValue data={totals} value=verified_pct   title="Verified purchases"/>
+
+## Rating distribution
+
+```sql distribution
+select rating::varchar || ' ★' as rating, count(*) as reviews
+from reviews.reviews
+group by all
+order by rating
+```
+
+<BarChart data={distribution} x=rating y=reviews title="Number of reviews per rating"/>
+
+## Best and worst rated books
+
+Only books with at least two reviews, so a single opinion does not decide the ranking.
+
+```sql ranking
+select b.title, r.avg_rating, r.review_count
+from reviews.ratings r
+left join sales.books b using (isbn)
+where r.review_count >= 2
+order by r.avg_rating desc
+```
+
+<DataTable data={ranking}/>

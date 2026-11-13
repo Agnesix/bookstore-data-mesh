@@ -1,0 +1,55 @@
+---
+title: Inventory
+---
+
+The **Inventory** domain owns the warehouse system: how many copies of each
+book are in stock and whether the stock level is sufficient.
+
+| | |
+|---|---|
+| **Owner** | Warehouse team |
+| **Technology** | PostgreSQL |
+| **Data products** | `dp.stock_levels` |
+| **Interfaces** | SQL – `localhost:5434`, schema `dp` (role `analyst_ro`) · REST – [localhost:3002](http://localhost:3002/stock_levels) |
+
+_Data on this page is read directly from the Inventory domain (PostgreSQL, schema `dp`).
+Book titles come from the catalogue of the Sales domain (`dp.books`)._
+
+The stock status is defined by the Inventory domain itself:
+**out_of_stock** = 0 copies, **low** = 1–4 copies, **ok** = 5 or more.
+
+## Key figures
+
+```sql totals
+select sum(quantity_in_stock)                          as copies_in_stock,
+       count(*) filter (where stock_status = 'low')          as low_stock,
+       count(*) filter (where stock_status = 'out_of_stock') as out_of_stock
+from inventory.stock_levels
+```
+
+<BigValue data={totals} value=copies_in_stock title="Copies in stock"/>
+<BigValue data={totals} value=low_stock       title="Titles with low stock"/>
+<BigValue data={totals} value=out_of_stock    title="Titles out of stock"/>
+
+## Titles by stock status
+
+```sql by_status
+select stock_status, count(*) as titles
+from inventory.stock_levels
+group by stock_status
+order by titles desc
+```
+
+<BarChart data={by_status} x=stock_status y=titles title="Number of titles per stock status"/>
+
+## Books to reorder
+
+```sql to_reorder
+select s.isbn, b.title, s.quantity_in_stock, s.stock_status
+from inventory.stock_levels s
+left join sales.books b using (isbn)
+where s.stock_status <> 'ok'
+order by s.quantity_in_stock, b.title
+```
+
+<DataTable data={to_reorder}/>
