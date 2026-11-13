@@ -133,6 +133,22 @@ services:
       reviews_api:
         condition: service_healthy
 
+  evidence:
+    image: node:${NODE_VERSION}
+    restart: unless-stopped
+    networks: [ mesh-net ]
+    working_dir: /app
+    command: ["sh", "-c", "npm install --no-audit --no-fund && npm run sources && npm run dev -- --host 0.0.0.0 --port 3000"]
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./platform/evidence:/app
+      - evidence_node_modules:/app/node_modules
+      - analytics:/app/sources/analytics/db:ro
+    ports: ["3000:3000"]
+    depends_on:
+      integration:
+        condition: service_completed_successfully
 
 networks:
   mesh-net:
@@ -142,3 +158,4 @@ volumes:
   inventory_data:
   reviews_data:
   analytics:
+  evidence_node_modules:

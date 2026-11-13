@@ -5,6 +5,7 @@ __pycache__/
 *.pyc
 *.duckdb
 *.duckdb.wal
-evidence/node_modules/
-evidence/.evidence/
-evidence/build/
+platform/evidence/node_modules/
+platform/evidence/.evidence/
+platform/evidence/build/
+platform/evidence/sources/*/db/
