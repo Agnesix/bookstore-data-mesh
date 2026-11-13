@@ -8,3 +8,5 @@ limit 10
 ```
 
 <DataTable data={top_books}/>
+
+<BarChart data={top_books} x=title y=revenue swapXY=true title="Revenue per best titles sold"/>
