@@ -1,0 +1,8 @@
+name: inventory
+type: postgres
+options:
+  host: inventory_db
+  port: 5432
+  database: inventory
+  user: analyst_ro
+  ssl: false

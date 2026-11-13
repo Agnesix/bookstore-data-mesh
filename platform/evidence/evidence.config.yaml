@@ -3,3 +3,4 @@ plugins:
     "@evidence-dev/core-components": {}
   datasources:
     "@evidence-dev/duckdb": {}
+    "@evidence-dev/postgres": {}

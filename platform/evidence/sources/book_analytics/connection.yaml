@@ -1,4 +1,4 @@
-name: analytics
+name: book_analytics
 type: duckdb
 options:
   filename: db/analytics.duckdb

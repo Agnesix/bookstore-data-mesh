@@ -2,7 +2,7 @@
 
 ```sql top_books
 select title, copies_sold, revenue, avg_rating
-from analytics.book_overview
+from book_analytics.book_overview
 order by revenue desc
 limit 10
 ```

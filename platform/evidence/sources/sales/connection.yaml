@@ -1,0 +1,8 @@
+name: sales
+type: postgres
+options:
+  host: sales_db
+  port: 5432
+  database: sales
+  user: analyst_ro
+  ssl: false

@@ -1,0 +1,4 @@
+name: reviews
+type: duckdb
+options:
+  filename: db/analytics.duckdb
