@@ -9,3 +9,7 @@ platform/evidence/node_modules/
 platform/evidence/.evidence/
 platform/evidence/build/
 platform/evidence/sources/*/db/
+
+# Personal working notes (not part of the repository)
+CLAUDE.md
+notes/
