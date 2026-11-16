@@ -112,7 +112,7 @@ services:
       PGRST_OPENAPI_SERVER_PROXY_URI: http://localhost:3002
     ports: [ "3002:3000" ]
     depends_on:
-      sales_db:
+      inventory_db:
         condition: service_healthy
 
   integration:
@@ -153,6 +153,62 @@ services:
       integration:
         condition: service_started
 
+  superset_db:
+    image: postgres:${POSTGRES_VERSION}
+    container_name: superset_db
+    networks: [ mesh-net ]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: superset
+      POSTGRES_USER: superset
+      POSTGRES_PASSWORD: ${SUPERSET_DB_PASSWORD}
+    volumes:
+      - superset_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  superset_init:
+    build:
+      context: ./platform/superset
+      args:
+        SUPERSET_VERSION: ${SUPERSET_VERSION}
+    restart: "no"
+    networks: [ mesh-net ]
+    command: ["bash", "/app/init.sh"]
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+      SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+    volumes:
+      - ./platform/superset/dashboards:/app/dashboards:ro
+    depends_on:
+      superset_db:
+        condition: service_healthy
+
+  superset:
+    container_name: superset
+    build:
+      context: ./platform/superset
+      args:
+        SUPERSET_VERSION: ${SUPERSET_VERSION}
+    restart: unless-stopped
+    networks: [ mesh-net ]
+    ports: ["8088:8088"]
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+      SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD}
+    volumes:
+      - analytics:/data:ro
+    depends_on:
+      superset_init:
+        condition: service_completed_successfully
+      integration:
+        condition: service_started
+
 networks:
   mesh-net:
 
@@ -162,3 +218,4 @@ volumes:
   reviews_data:
   analytics:
   evidence_node_modules:
+  superset_data:

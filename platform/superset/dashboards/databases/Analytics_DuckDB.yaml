@@ -1,0 +1,18 @@
+database_name: Analytics (DuckDB)
+sqlalchemy_uri: duckdb:////data/analytics.duckdb?access_mode=read_only
+cache_timeout: null
+expose_in_sqllab: true
+allow_run_async: false
+allow_ctas: false
+allow_cvas: false
+allow_dml: false
+allow_file_upload: false
+extra:
+  metadata_params: {}
+  engine_params: {}
+  metadata_cache_timeout: {}
+  schemas_allowed_for_file_upload: []
+impersonate_user: false
+configuration_method: sqlalchemy_form
+uuid: c5052159-faa0-4360-aaae-6fc120747acf
+version: 1.0.0

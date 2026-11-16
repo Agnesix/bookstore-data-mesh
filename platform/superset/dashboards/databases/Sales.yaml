@@ -1,0 +1,18 @@
+database_name: Sales
+sqlalchemy_uri: postgresql+psycopg2://analyst_ro:XXXXXXXXXX@sales_db:5432/sales
+cache_timeout: null
+expose_in_sqllab: true
+allow_run_async: false
+allow_ctas: false
+allow_cvas: false
+allow_dml: false
+allow_file_upload: false
+extra:
+  metadata_params: {}
+  engine_params: {}
+  metadata_cache_timeout: {}
+  schemas_allowed_for_file_upload: []
+impersonate_user: false
+configuration_method: sqlalchemy_form
+uuid: 1e77a1c6-861a-4912-9a20-2b068bf78436
+version: 1.0.0
