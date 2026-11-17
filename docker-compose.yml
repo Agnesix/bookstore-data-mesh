@@ -209,6 +209,94 @@ services:
       integration:
         condition: service_started
 
+  amundsen_neo4j:
+    image: neo4j:${NEO4J_VERSION}
+    networks: [mesh-net]
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD}
+      NEO4J_dbms_memory_heap_max__size: 512m
+      NEO4J_dbms_memory_pagecache_size: 128m
+    volumes:
+      - catalog_graph:/data
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "--spider", "http://localhost:7474" ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  amundsen_es:
+    image: elasticsearch:${ELASTICSEARCH_VERSION}
+    networks: [mesh-net]
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - catalog_search:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9200/_cluster/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  amundsen_metadata:
+    image: amundsendev/amundsen-metadata:${AMUNDSEN_METADATA_VERSION}
+    command: ["gunicorn", "-w", "2", "--bind", ":5000", "metadata_service.metadata_wsgi"]
+    networks: [mesh-net]
+    restart: unless-stopped
+    environment:
+      PROXY_HOST: bolt://amundsen_neo4j
+      PROXY_PORT: "7687"
+      CREDENTIALS_PROXY_USER: neo4j
+      CREDENTIALS_PROXY_PASSWORD: ${NEO4J_PASSWORD}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/healthcheck')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      amundsen_neo4j:
+        condition: service_healthy
+
+  amundsen_search:
+    image: amundsendev/amundsen-search:${AMUNDSEN_SEARCH_VERSION}
+    command: ["gunicorn", "-w", "2", "--bind", ":5000", "search_service.search_wsgi"]
+    networks: [mesh-net]
+    restart: unless-stopped
+    environment:
+      PROXY_ENDPOINT: http://amundsen_es:9200
+    healthcheck:
+      test: [ "CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/healthcheck')" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      amundsen_es:
+        condition: service_healthy
+
+  amundsen_frontend:
+    image: amundsendev/amundsen-frontend:${AMUNDSEN_FRONTEND_VERSION}
+    command: ["gunicorn", "-w", "2", "--bind", ":5000", "amundsen_application.wsgi"]
+    networks: [mesh-net]
+    restart: unless-stopped
+    environment:
+      METADATASERVICE_BASE: http://amundsen_metadata:5000
+      SEARCHSERVICE_BASE: http://amundsen_search:5000
+      FRONTEND_SVC_CONFIG_MODULE_CLASS: amundsen_application.config.TestConfig
+    ports: [ 5000:5000 ]
+    healthcheck:
+      test: [ "CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/healthcheck')" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      amundsen_metadata:
+        condition: service_healthy
+      amundsen_search:
+        condition: service_healthy
+
 networks:
   mesh-net:
 
@@ -219,3 +307,5 @@ volumes:
   analytics:
   evidence_node_modules:
   superset_data:
+  catalog_search:
+  catalog_graph:
