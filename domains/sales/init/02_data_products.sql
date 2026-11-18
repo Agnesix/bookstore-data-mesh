@@ -69,6 +69,3 @@ COMMENT ON TABLE public.bill          IS 'Operational system: bills.';
 COMMENT ON TABLE public.booksale      IS 'Operational system: bill lines.';
 COMMENT ON TABLE public.bookstore     IS 'Operational system: bookstores.';
 COMMENT ON TABLE public.salesperson   IS 'Operational system: salespeople.';
-COMMENT ON TABLE warehouse.fact_sales IS 'Internal star schema: sales facts.';
-COMMENT ON TABLE warehouse.dim_book   IS 'Internal star schema: book dimension (book_key = ISBN).';
-COMMENT ON TABLE warehouse.dim_date   IS 'Internal star schema: date dimension.';
