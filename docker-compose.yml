@@ -297,6 +297,31 @@ services:
       amundsen_search:
         condition: service_healthy
 
+  catalog_loader:
+    build: ./platform/catalog
+    restart: "no"
+    networks: [ mesh-net ]
+    environment:
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+    volumes:
+      - ./domains:/domains:ro
+      - analytics:/data:ro
+    depends_on:
+      amundsen_search:
+        condition: service_healthy
+      amundsen_metadata:
+        condition: service_healthy
+      sales_db:
+        condition: service_started
+      inventory_db:
+        condition: service_started
+      reviews_api:
+        condition: service_started
+      integration:
+        condition: service_started
+
+
 networks:
   mesh-net:
 

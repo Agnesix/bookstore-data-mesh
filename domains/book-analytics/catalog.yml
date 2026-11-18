@@ -1,0 +1,17 @@
+domain: book-analytics
+owner: analytics-team@bookstore.example
+type: consumer-aligned
+access: "DuckDB file analytics.duckdb (volume analytics), table {schema}.{name}. In Superset: connection Analytics."
+source:
+  kind: duckdb
+  schema: book_analytics
+products:
+  - name: book_overview
+    columns:
+      isbn: Book id, the key used to join the three source domains.
+      copies_sold: Copies sold (Sales domain); 0 if the book was never sold.
+      revenue: Total revenue (Sales domain); 0 if the book was never sold.
+      quantity_in_stock: Copies in stock (Inventory domain).
+      stock_status: out_of_stock / low / ok (Inventory domain).
+      review_count: Number of reviews (Reviews domain); 0 if there are none.
+      avg_rating: Average rating 1-5 (Reviews domain); empty if there are no reviews.

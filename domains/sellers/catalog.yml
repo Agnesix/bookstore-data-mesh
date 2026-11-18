@@ -1,0 +1,14 @@
+domain: sellers
+owner: hr-team@bookstore.example
+type: source-aligned
+access: "CSV file domains/sellers/data/salespeople.csv in the repository."
+source:
+  kind: csv
+products:
+  - name: salespeople
+    file: data/salespeople.csv
+    description: Salespeople of the bookstore (name and personal identification number).
+    columns:
+      PIN: Personal identification number (11 digits). Sensitive personal data.
+      Name: First name.
+      Surname: Last name.
