@@ -1,4 +1,232 @@
 # Data Mesh – Bookstore
 
-A demonstration of the data mesh architecture. The Sales, Inventory, Reviews and Sellers
-domains own their data sources and expose them as data products.
+A working skeleton of a **data mesh** for a fictional bookstore, built for an engineering thesis.
+Everything runs locally with Docker, uses only free tools and is rebuilt from text files in this
+repository (SQL, YAML, CSV, Markdown) – no binary database files, no manual setup in the UI.
+
+## What is a data mesh (in one paragraph)
+
+In a classic setup, one central team copies the data of the whole company into one warehouse.
+In a data mesh, **each business area (domain) owns its data and publishes it as a data product** –
+a well-described, ready-to-use dataset with a clear owner and a stable interface. A shared
+**self-serve platform** gives domains common tools, and **federated governance** sets common rules
+(naming, access). This project shows these four principles on a small, understandable example.
+
+## Domains and data products
+
+| Domain | Owner | Technology | Data products (public interface) | Type |
+|---|---|---|---|---|
+| **Sales** | sales team | PostgreSQL `sales_db` | schema `dp`: `books`, `sales_lines`, `sales_by_book`, `sales_monthly` (SQL + REST) | source-aligned |
+| **Sales – data warehouse** | sales team | PostgreSQL `sales_dw` (star schema `dw`, ETL job `sales_dw_etl`) | schema `dp`: `book_sales`, `seller_sales_monthly`, `bookstore_sales_monthly`, `author_sales_monthly` | source-aligned |
+| **Inventory** | inventory team | PostgreSQL `inventory_db` | schema `dp`: `stock_levels` (with `stock_status`) (SQL + REST) | source-aligned |
+| **Reviews** | reviews team | MongoDB `reviews_db` behind a FastAPI service `reviews_api` | REST: `/reviews` (`?isbn`, `?min_rating`), `/ratings` | source-aligned |
+| **Sellers (HR)** | HR team | CSV files | `salespeople.csv`, `bookstores.csv` | source-aligned |
+| **Book Analytics** | analytics team | SQL run on the platform's DuckDB engine | `book_analytics.book_overview` (sales + stock + rating per book) | consumer-aligned |
+
+Each domain picks its own technology. Internal tables (`public` in the Sales and Inventory databases,
+`dw` in the warehouse) are hidden: consumers can read **only** the `dp` schema (*data products*).
+The book identifier is always `isbn`.
+
+Data volume: 3000 books, 10 000 bills (54 671 sale lines), 701 employees in 100 bookstores,
+7544 reviews of 2100 books. Stock levels and reviews are **synthetic** (generated so that all domains
+cover the same books).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph domains["Domains (own their data)"]
+        direction TB
+        sales[("Sales<br/>PostgreSQL")]
+        dw[("Sales warehouse<br/>PostgreSQL, star schema")]
+        inv[("Inventory<br/>PostgreSQL")]
+        rev[("Reviews<br/>MongoDB")]
+        hr["Sellers (HR)<br/>CSV files"]
+        ba["Book Analytics<br/>SQL (consumer-aligned)"]
+    end
+
+    subgraph interfaces["Interfaces"]
+        direction TB
+        sales_api["sales_api<br/>PostgREST"]
+        inv_api["inventory_api<br/>PostgREST"]
+        rev_api["reviews_api<br/>FastAPI"]
+    end
+
+    subgraph platform["Self-serve platform"]
+        direction TB
+        duck[("integration<br/>DuckDB analytics.duckdb")]
+        cat["Amundsen<br/>data catalogue"]
+        roles["shared roles<br/>analyst_ro, web_anon"]
+    end
+
+    subgraph consumers["Consumers"]
+        direction TB
+        evidence["Evidence<br/>dashboards as code"]
+        superset["Superset<br/>self-service exploration"]
+    end
+
+    contracts["Data contracts<br/>(stage 2)"]:::future
+    auth["JWT authorization<br/>(stage 2)"]:::future
+
+    sales --> sales_api
+    inv --> inv_api
+    rev --> rev_api
+    sales -- "bills" --> dw
+    hr -- "employees" --> dw
+
+    sales --> duck
+    dw --> duck
+    inv --> duck
+    rev_api --> duck
+    hr --> duck
+    ba -- "domain SQL" --> duck
+
+    duck --> evidence
+    duck --> superset
+    sales --> evidence
+    inv --> evidence
+    dw --> evidence
+    sales --> superset
+    inv --> superset
+    dw --> superset
+
+    domains -. "catalog.yml" .-> cat
+
+    contracts -.-> domains
+    auth -.-> interfaces
+
+    classDef future stroke-dasharray: 5 5
+```
+
+Dashed elements are planned for stage 2.
+
+### Platform components (`platform/`)
+
+- **Shared database roles** (`postgres/99_roles.sh`) – the same in every Postgres domain:
+  `analyst_ro` (login, read-only access to `dp`), `web_anon` and `authenticator` (for PostgREST).
+- **Integration** (`integration/`) – a one-off DuckDB job that builds `analytics.duckdb`.
+  The platform only **copies published products 1:1** (no business logic); joined products are
+  owned by a domain (`domains/*/duckdb/*.sql`) and executed by the job afterwards.
+- **Catalogue** (`catalog/`) – Amundsen + a loader that reads `catalog.yml` from every domain.
+  Adding a domain to the catalogue means adding one YAML file, without changing the platform.
+- **Evidence** (`evidence/`) – a "business card" page for each domain; Sales, Inventory and
+  the warehouse are read directly from the domain, so a failure of one domain affects only its page.
+- **Superset** (`superset/`) – SQL Lab and charts for self-service; the dashboard is stored as YAML
+  and imported at start-up.
+
+## Repository layout
+
+```
+domains/
+  sales/              init/ (operational DB + dp views), catalog.yml
+    warehouse/        init/ (star schema), etl/, reference/ (CSV), catalog.yml
+  inventory/          init/, catalog.yml
+  reviews/            init/ (Mongo seed), service/ (FastAPI), catalog.yml
+  sellers/            data/ (CSV), catalog.yml
+  book-analytics/     duckdb/ (product SQL), catalog.yml
+platform/
+  postgres/           shared roles
+  integration/        DuckDB job
+  catalog/            Amundsen loader
+  evidence/           dashboards as code
+  superset/           Superset image, init script, dashboard export
+docker-compose.yml
+.env.example
+```
+
+## How to run
+
+Requirements: Docker Desktop (with Docker Compose v2) and about **4 GB of memory** for Docker.
+
+1. Create the configuration file and change every `change_it` value
+   (use letters and digits only – the passwords are put into connection URLs):
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+2. Start everything (the first start takes several minutes: images are built and Evidence
+   installs its packages):
+   ```powershell
+   docker compose up -d --build
+   ```
+3. Check the state – long-running services should be `running` / `healthy`; one-off jobs
+   (`sales_dw_etl`, `integration`, `superset_init`, `catalog_loader`) should end with `exited (0)`:
+   ```powershell
+   docker compose ps -a
+   ```
+
+Useful commands:
+
+| What | Command |
+|---|---|
+| Rebuild `analytics.duckdb` (with logs) | `docker compose up --build integration` |
+| Reload the Sales warehouse | `docker compose up sales_dw_etl` |
+| Refresh the catalogue | `docker compose up catalog_loader` |
+| Reload Evidence data | `docker compose restart evidence` |
+| Start from scratch (deletes all data volumes) | `docker compose down -v; docker compose up -d --build` |
+
+Database init scripts run only on an empty volume – after changing them, recreate the volume.
+
+## Where to look
+
+| Service | Address | Login |
+|---|---|---|
+| Evidence dashboards | http://localhost:3000 | – |
+| Superset | http://localhost:8088 | `admin` / `SUPERSET_ADMIN_PASSWORD` |
+| Amundsen catalogue | http://localhost:5000 | – |
+| Reviews API (Swagger) | http://localhost:8000/docs | – |
+| Sales REST (PostgREST) | http://localhost:3001/sales_by_book?limit=5 | – |
+| Inventory REST (PostgREST) | http://localhost:3002/stock_levels?stock_status=eq.out_of_stock | – |
+| Sales SQL | `localhost:5433`, database `sales` | `analyst_ro` / `ANALYST_PASSWORD` |
+| Inventory SQL | `localhost:5434`, database `inventory` | `analyst_ro` / `ANALYST_PASSWORD` |
+| Sales warehouse SQL | `localhost:5435`, database `sales_dw` | `analyst_ro` / `ANALYST_PASSWORD` |
+| MongoDB (local only) | `127.0.0.1:27017` | – |
+
+Example – a consumer sees the product but not the domain's internal tables:
+
+```powershell
+docker exec -e PGPASSWORD=<ANALYST_PASSWORD> sales_db psql -h localhost -U analyst_ro -d sales -c "SELECT count(*) FROM dp.books" -c "SELECT count(*) FROM public.book"
+```
+
+The first query returns 3000, the second ends with `permission denied`.
+
+## Tools and versions
+
+All versions are pinned (`.env`, `requirements.txt`, `package.json`).
+
+| Tool | Version | Role |
+|---|---|---|
+| PostgreSQL | 15.17 | Sales, Sales warehouse, Inventory, Superset metadata |
+| MongoDB | 7.0 | Reviews |
+| FastAPI (Python 3.12) | 0.115.6 | Reviews API |
+| PostgREST | 14.1 | REST for Postgres domains without code |
+| DuckDB | 1.4.4 | integration engine |
+| Evidence | 40.1.8 | dashboards as code |
+| Apache Superset | 6.1.0 | self-service BI |
+| Amundsen | metadata 3.13.0, search 4.2.0, frontend 4.3.0 (neo4j 3.5.26, Elasticsearch 8.0.0) | data catalogue |
+
+## Limitations
+
+This is a skeleton meant to explain the idea, not a production system.
+
+- **Synthetic data** – stock levels and most reviews are generated; sales and HR data come from
+  a course project, not from a real bookstore.
+- **Snapshots, not live data** – `analytics.duckdb` and the warehouse are rebuilt by one-off jobs
+  (full reload, no incremental refresh and no history of changes in dimensions yet).
+- **Simple security** – one read-only role for all consumers, one Superset admin, REST APIs without
+  authentication, MongoDB without a password (reachable only from this computer). Passwords live in
+  a local `.env` file.
+- **No data contracts yet** – interfaces are stable by convention (`dp` schema, naming), but schema,
+  freshness and quality are not checked automatically. The Sales product `sales_lines` still
+  exposes the seller's PIN.
+- **Amundsen is archived** – the last released versions are used (pinned by digest). It has no
+  native "domain" or "data product" concepts; they are shown with tags, badges and owners.
+- **Evidence runs as a development server** (not a static production build).
+- **Single machine** – all domains run in one Docker Compose project; in a real data mesh
+  each domain would deploy its systems independently.
+
+## Next steps (stage 2)
+
+- Data contracts per product: schema, types, freshness and quality tests, versioning (`_v2`).
+- Authorization with JWT in PostgREST, separate roles per consumer, Superset users per domain.
+- Masking or replacing personal data (seller PIN) – an example of federated governance.
+- Incremental warehouse refresh with history of changes (SCD type 2).
