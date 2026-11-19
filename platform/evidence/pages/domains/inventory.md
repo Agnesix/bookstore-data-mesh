@@ -28,7 +28,7 @@ select sum(quantity_in_stock)                          as copies_in_stock,
 from inventory.stock_levels
 ```
 
-<BigValue data={totals} value=copies_in_stock title="Copies in stock"/>
+<BigValue data={totals} value=copies_in_stock title="Copies in stock" fmt=num0/>
 <BigValue data={totals} value=low_stock       title="Titles with low stock"/>
 <BigValue data={totals} value=out_of_stock    title="Titles out of stock"/>
 

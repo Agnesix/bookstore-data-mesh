@@ -29,7 +29,7 @@ select count(*)                                          as review_count,
 from reviews.reviews
 ```
 
-<BigValue data={totals} value=review_count   title="Reviews"/>
+<BigValue data={totals} value=review_count   title="Reviews" fmt=num0/>
 <BigValue data={totals} value=avg_rating     title="Average rating"/>
 <BigValue data={totals} value=books_reviewed title="Books reviewed"/>
 <BigValue data={totals} value=verified_pct   title="Verified purchases"/>
@@ -47,14 +47,26 @@ order by rating
 
 ## Best and worst rated books
 
-Only books with at least two reviews, so a single opinion does not decide the ranking.
+Only books with at least three reviews, so one or two opinions do not decide the ranking.
 
-```sql ranking
+```sql best_rated
 select b.title, r.avg_rating, r.review_count
 from reviews.ratings r
 left join sales.books b using (isbn)
-where r.review_count >= 2
-order by r.avg_rating desc
+where r.review_count >= 3
+order by r.avg_rating desc, r.review_count desc
+limit 10
 ```
 
-<DataTable data={ranking}/>
+<DataTable data={best_rated} title="Top 10 best rated"/>
+
+```sql worst_rated
+select b.title, r.avg_rating, r.review_count
+from reviews.ratings r
+left join sales.books b using (isbn)
+where r.review_count >= 3
+order by r.avg_rating, r.review_count desc
+limit 10
+```
+
+<DataTable data={worst_rated} title="Top 10 worst rated"/>
