@@ -2,17 +2,20 @@
 title: Sales
 ---
 
-The **Sales** domain owns the bookstore's operational sales system:
-books, bills, bookstores and salespeople.
+The **Sales** domain is responsible for selling books. It runs two systems:
+the **operational database** (this page) with books, bills, bookstores and salespeople,
+and a **data warehouse** with the full sales history ([Sales – data warehouse](/domains/sales-warehouse)).
 
 | | |
 |---|---|
 | **Owner** | Sales team |
+| **System** | Operational database `sales_db` |
 | **Technology** | PostgreSQL |
 | **Data products** | `dp.books`, `dp.sales_lines`, `dp.sales_by_book`, `dp.sales_monthly` |
-| **Interfaces** | SQL – `localhost:5433`, schema `dp` (role `analyst_ro`) · REST – [localhost:3001](http://localhost:3001/sales_by_book) |
+| **Interfaces** | SQL – `localhost:5433`, database `sales`, schema `dp` (role `analyst_ro`) · REST – [localhost:3001](http://localhost:3001/sales_by_book) |
+| **Uses data of** | – |
 
-_Data on this page is read directly from the Sales domain (PostgreSQL, schema `dp`)._
+_Data on this page is read directly from the Sales operational database (PostgreSQL, schema `dp`)._
 
 ## Key figures
 

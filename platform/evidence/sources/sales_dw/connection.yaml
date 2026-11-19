@@ -1,0 +1,8 @@
+name: sales_dw
+type: postgres
+options:
+  host: sales_dw
+  port: 5432
+  database: sales_dw
+  user: analyst_ro
+  ssl: false

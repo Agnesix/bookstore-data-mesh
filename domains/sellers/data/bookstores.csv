@@ -1,0 +1,101 @@
+BookstoreID,Name,Street,PostalCode,City
+1,Birth Think,Serdeczna,20-703,Lublin
+2,Rocket Crying,Leszczynowa,70-766,Szczecin
+3,Investment Sparks,Galeonowa,60-480,Poznan
+4,Servants Saver,Salatowa,91-143,Lodz
+5,Savvy Son,Niemcewicza Juliana Ursyna,15-196,Bialystok
+6,Change Emerald,Kraszewskiego Jozefa,60-518,Poznan
+7,Streams Matters,Jozefowska,41-219,Sosnowiec
+8,Change Thorns,Urodzajna,31-235,Krakow
+9,Change Girlfriend,Pankiewicza Jozefa,31-999,Krakow
+10,Slave Plans,Chabrow,41-700,Ruda Slaska
+11,Science Star,Fultona Roberta,80-172,Gdansk
+12,Medi School,Nehringa Wladyslawa,71-814,Szczecin
+13,Aqua Roses,Lutego Tura,30-398,Krakow
+14,Grand Lord,Instytucja ZPR-Express Sp. z o.o. Al. Jerozolimskie 28,00-939,Warszawa
+15,Investment Stream,Debowa,41-923,Bytom
+16,Consumer Fairy,Kanadyjska,54-402,Wroclaw
+17,Valley Repair,Bokserska,02-682,Warszawa
+18,Husband Tiger,Mysliwska,47-403,Raciborz
+19,Prophecy Bright,Brata Alberta,41-710,Ruda Slaska
+20,Twins Innovation,Gimnazjalna,01-364,Warszawa
+21,Wind Ops,Kazimierza Wielkiego,02-249,Warszawa
+22,Weeping Foundation,Energetyki,41-923,Bytom
+23,Magic Platform,Kalksztajnow,81-207,Gdynia
+24,Tale Traders,Beskidzka,41-500,Chorzow
+25,Voyagers Comm.,Przybyszewskiego Stanislawa,60-356,Poznan
+26,Game Kick,Generala Roweckiego Stefana Grota,52-218,Wroclaw
+27,Girl Send,Pl. Katynski,15-279,Bialystok
+28,Steel Flight,Hiacyntowa,11-041,Olsztyn
+29,Rings Sphere,Stawowa,42-500,Bedzin
+30,Town End,Skrytki Pocztowe Poczta Torun 017 Lyskowskiego 18,87-116,Torun
+31,Focus Luck,Szklana,41-300,Dabrowa Gornicza
+32,Peace Blade,Bociania,65-505,Zielona Gora
+33,Illusion Drop,Wislana,40-219,Katowice
+34,Planet Options,Gozdzikowa,65-012,Zielona Gora
+35,Pod Way,Czeresniowa,43-190,Mikolow
+36,Silence Safety,Poczta Lniano,86-141,Lniano
+37,Mountain Sex,Strzalkowskiego Bzymka Edwarda,30-138,Krakow
+38,Savior Planner,Lutomierska,91-041,Lodz
+39,Capital Slaves,Poczta Susz Slowianska 24,14-240,Susz
+40,Craft Night,Asnyka Adama,43-600,Jaworzno
+41,Gift Digest,Husa Jana,80-315,Gdansk
+42,Cross Emerald,Podchorazych,85-677,Bydgoszcz
+43,Thoughts Advisors,Urbanistow,31-723,Krakow
+44,Building Children,Rozana,44-330,Jastrzebie-Zdroj
+45,Ready Nothing,Dolna Wilda,61-492,Poznan
+46,Lights Leads,Spokojna,20-074,Lublin
+47,Illusion Ability,Poczta Olecko 001,19-400,Olecko
+48,Force Speak,Mehoffera Jozefa,31-322,Krakow
+49,Sex Kick,Karczowkowska,25-019,Kielce
+50,Technology Shard,Malczewskiego Jacka,41-902,Bytom
+51,Technology Person,Leszczynskiego Stanislawa,02-496,Warszawa
+52,Predator Analysis,28 Czerwca 1956 r.,61-526,Poznan
+53,Icon Consort,Nieklanska,03-915,Warszawa
+54,Carbon Boy,Szancowa,01-458,Warszawa
+55,Safety Illusion,Pl. Daszynskiego Ignacego,10-586,Olsztyn
+56,Enterprise Woman,Pl. Konstytucji,00-550,Warszawa
+57,Voyages Ability,Osiedle Zlotego Wieku,31-618,Krakow
+58,Enterprise End,Filarecka,30-110,Krakow
+59,Darkness Delivery,Malopolska,60-619,Poznan
+60,Something Learn,Wegierska,65-941,Zielona Gora
+61,Solution Tower,Sujkowskiego Boguslawa,85-342,Bydgoszcz
+62,Legend Mill,Urbanistow,02-397,Warszawa
+63,Vital Wings,Skrytki Pocztowe Poczta Rumia 001 Pomorska 11 A,84-230,Rumia
+64,Male Drop,Lwowska,00-658,Warszawa
+65,Flight Mentor,Modra,60-387,Poznan
+66,Male Speak,Jesienna,42-400,Zawiercie
+67,Dreamer Ways,Blawatna,10-862,Olsztyn
+68,Sonic Wizards,Bruna Juliana,02-594,Warszawa
+69,Person Platform,Lowiecka,42-400,Zawiercie
+70,Talent Secret,Gorna,10-040,Olsztyn
+71,Advanced Emerald,Wierzynskiego Kazimierza,45-524,Opole
+72,Concept Dragon,Rozbrat,00-429,Warszawa
+73,Corporate Child,Poczta Sadkowice,96-206,Sadkowice
+74,Techno Eye,Poczta Stary Chwalim,78-461,Stary Chwalim
+75,Omega Mists,Zachodnia,90-725,Lodz
+76,Door Drop,Przy Agorze,01-930,Warszawa
+77,Vital Window,Skrytki Pocztowe Poczta Warszawa 131 Samolotowa 4,03-996,Warszawa
+78,Windows Platform,Nowa Niepodleglosci,10-566,Olsztyn
+79,Rocket Girl,Dokerow,15-591,Bialystok
+80,Death Summit,Marszalka Pilsudskiego Jozefa,31-110,Krakow
+81,Cycle Name,Podlesna,44-336,Jastrzebie-Zdroj
+82,Hunter Answers,Poczta Loniow,27-670,Loniow
+83,Solution Birch,Luzycka,75-109,Koszalin
+84,Serpent Trainer,Pl. Swietego Maksymiliana Kolbego,31-610,Krakow
+85,Positive Witches,Kopernika Mikolaja,00-359,Warszawa
+86,Eyes Innovation,Kanalowa,60-709,Poznan
+87,Waves Sage,Sosnia Gora,43-195,Mikolow
+88,Town Emerald,Poczta Sochocin Nadrzeczna 13,09-110,Sochocin
+89,Alien Advantage,Podroznicza,03-111,Warszawa
+90,Silk Advisors,Poczta Radkow Klodzki,57-420,Radkow
+91,Time Revolution,Ogrod Dendrologiczny imienia Profesora S. Kownasa,71-438,Szczecin
+92,Switch Twins,Fondaminskiego Edwarda,00-215,Warszawa
+93,Names Options,Zajecza,00-351,Warszawa
+94,Technology Darkness,Bromboszcza Wincentego,43-190,Mikolow
+95,Legacy Coaching,Kolejowa,75-108,Koszalin
+96,Lords Status,Gdynska,91-349,Lodz
+97,Omega Flying,Ksiedza Goreckiego Mariana,80-544,Gdansk
+98,Eye Coaching,"""Generala Chrusciela Antoniego """"Montera""""""",04-454,Warszawa
+99,Financial Girl,Zadole,40-605,Katowice
+100,Birth Secure,Bohaterow Getta,15-450,Bialystok

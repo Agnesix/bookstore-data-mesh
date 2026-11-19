@@ -37,6 +37,20 @@ CREATE TABLE sales.sales_monthly AS SELECT * FROM sales_src.dp.sales_monthly;
 DETACH sales_src;
 
 -- ---------------------------------------------------------------------
+-- Domain: SALES - data warehouse (PostgreSQL sales_dw, schema dp) - copied 1:1
+-- ---------------------------------------------------------------------
+ATTACH '' AS sales_dw_src (TYPE postgres, SECRET sales_dw_pg, READ_ONLY);
+
+CREATE SCHEMA sales_dw;
+
+CREATE TABLE sales_dw.book_sales AS SELECT * FROM sales_dw_src.dp.book_sales;
+CREATE TABLE sales_dw.seller_sales_monthly AS SELECT * FROM sales_dw_src.dp.seller_sales_monthly;
+CREATE TABLE sales_dw.bookstore_sales_monthly AS SELECT * FROM sales_dw_src.dp.bookstore_sales_monthly;
+CREATE TABLE sales_dw.author_sales_monthly AS SELECT * FROM sales_dw_src.dp.author_sales_monthly;
+
+DETACH sales_dw_src;
+
+-- ---------------------------------------------------------------------
 -- Domain: INVENTORY (PostgreSQL, schema dp) - copied 1:1
 -- ---------------------------------------------------------------------
 ATTACH '' AS inventory_src (TYPE postgres, SECRET inventory_pg, READ_ONLY);

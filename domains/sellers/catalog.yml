@@ -1,14 +1,32 @@
 domain: sellers
 owner: hr-team@bookstore.example
 type: source-aligned
-access: "CSV file domains/sellers/data/salespeople.csv in the repository."
+access: "CSV file domains/sellers/data/{name}.csv in the repository."
 source:
   kind: csv
 products:
   - name: salespeople
     file: data/salespeople.csv
-    description: Salespeople of the bookstore (name and personal identification number).
+    description: >-
+      Employees of all bookstores (salespeople and directors) with HR attributes.
+      Exported from the management Excel file (employees sheet).
     columns:
       PIN: Personal identification number (11 digits). Sensitive personal data.
       Name: First name.
       Surname: Last name.
+      BookstoreID: Bookstore the person works in (Sales domain bookstore identification number).
+      DateOfBirth: Date of birth (YYYY-MM-DD). Sensitive personal data.
+      Education: "Highest education as recorded by HR: primary, secondary, technician, BSc, engineer, MSc, Phd, profesor."
+      Position: "Job position: salesperson or director."
+      EmploymentDate: First day of employment (YYYY-MM-DD).
+      TerminationDate: Last day of employment (YYYY-MM-DD); empty if still employed.
+  - name: bookstores
+    file: data/bookstores.csv
+    description: >-
+      Bookstore addresses. Exported from the management Excel file (bookstores sheet).
+    columns:
+      BookstoreID: Bookstore identification number (same as in the Sales domain).
+      Name: Bookstore name.
+      Street: Street (without house number).
+      PostalCode: Polish postal code (NN-NNN).
+      City: City.

@@ -28,6 +28,7 @@ ANALYST_PASSWORD = os.environ["ANALYST_PASSWORD"]
 
 POSTGRES_DOMAINS = {
     "sales_pg": ("sales_db", "sales"),
+    "sales_dw_pg": ("sales_dw", "sales_dw"),
     "inventory_pg": ("inventory_db", "inventory"),
 }
 

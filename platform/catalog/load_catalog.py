@@ -3,8 +3,11 @@ Platform: data catalogue loader (Amundsen).
 
 Every domain describes its own data products in domains/<domain>/catalog.yml:
 who owns them, where they live and (where the source cannot say it itself)
-what they mean. This script is the platform part - it only:
-  1. reads every domains/*/catalog.yml,
+what they mean. A domain with more than one system (e.g. Sales: operational
+database + data warehouse) adds one more catalog.yml per system in a
+subfolder, domains/<domain>/<system>/catalog.yml.
+This script is the platform part - it only:
+  1. reads every domains/*/catalog.yml and domains/*/*/catalog.yml,
   2. asks each source for its technical metadata (columns, types and the
      descriptions the domain keeps in the source, e.g. COMMENT ON in Postgres),
   3. writes tables, columns, descriptions, tags, badges and owners into
@@ -219,6 +222,9 @@ def domain_records(path: str) -> list:
     products = with_retries(read)
 
     schema = source.get("schema", SCHEMA_LABEL.get(kind, kind))
+    # Name shown in the catalogue instead of the schema (optional): two systems of one
+    # domain may both publish schema "dp", e.g. "dp" (sales_db) and "warehouse" (sales_dw).
+    label = source.get("label", schema)
     records = []
     for product in products:
         extra = declared.get(product["name"], {})
@@ -226,12 +232,12 @@ def domain_records(path: str) -> list:
         columns = [ColumnMetadata(name, column_notes.get(name) or description, col_type, i)
                    for i, (name, col_type, description) in enumerate(product["columns"])]
         description = extra.get("description") or product["description"]
-        table = TableMetadata(database=kind, cluster=domain, schema=schema, name=product["name"],
+        table = TableMetadata(database=kind, cluster=domain, schema=label, name=product["name"],
                               description=description, columns=columns,
                               is_view=product["is_view"], tags=[f"domain-{domain}"])
-        key = f"{kind}://{domain}.{schema}/{product['name']}"  # Amundsen's table key format
+        key = f"{kind}://{domain}.{label}/{product['name']}"  # Amundsen's table key format
         records.append(table)
-        records.append(TableOwner(db_name=kind, cluster=domain, schema=schema,
+        records.append(TableOwner(db_name=kind, cluster=domain, schema=label,
                                   table_name=product["name"], owners=[spec["owner"]]))
         records.append(BadgeMetadata(start_label="Table", start_key=key, badges=[
             Badge("data-product", "data_mesh"),
@@ -316,7 +322,9 @@ def publish_search_index() -> None:
 def main() -> None:
     os.makedirs(WORK_DIR, exist_ok=True)
     records, failed = [], []
-    for path in sorted(glob.glob(os.path.join(DOMAINS_DIR, "*", "catalog.yml"))):
+    paths = (glob.glob(os.path.join(DOMAINS_DIR, "*", "catalog.yml"))
+             + glob.glob(os.path.join(DOMAINS_DIR, "*", "*", "catalog.yml")))
+    for path in sorted(paths):
         print(f"Reading {path} ...")
         try:
             records += domain_records(path)

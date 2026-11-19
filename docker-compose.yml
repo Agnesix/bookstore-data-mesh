@@ -46,6 +46,26 @@ services:
       - ./domains/sales/warehouse/init/01_star_schema.sql:/docker-entrypoint-initdb.d/01_star_schema.sql:ro
       - ./platform/postgres/99_roles.sh:/docker-entrypoint-initdb.d/99_roles.sh:ro
 
+  sales_dw_etl:
+    image: postgres:${POSTGRES_VERSION}
+    restart: "no"
+    networks: [mesh-net]
+    command: ["sh", "-c", "psql -v ON_ERROR_STOP=1 --single-transaction -v sales_user=\"$$PGUSER\" -v sales_pw=\"$$PGPASSWORD\" -f /etl/run.sql"]
+    environment:
+      PGHOST: sales_dw
+      PGDATABASE: sales_dw
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./domains/sales/warehouse/etl:/etl:ro
+      - ./domains/sales/warehouse/reference:/reference:ro
+      - ./domains/sellers/data:/sources/sellers:ro
+    depends_on:
+      sales_dw:
+        condition: service_healthy
+      sales_db:
+        condition: service_healthy
+
   # Domain: Inventory (PostgreSQL)
   inventory_db:
     <<: *domain-db
@@ -147,6 +167,8 @@ services:
         condition:  service_healthy
       reviews_api:
         condition: service_healthy
+      sales_dw_etl:
+        condition: service_completed_successfully
 
   evidence:
     image: node:${NODE_VERSION}
@@ -158,6 +180,7 @@ services:
       CHOKIDAR_USEPOLLING: "true"
       EVIDENCE_SOURCE__sales__password: ${ANALYST_PASSWORD}
       EVIDENCE_SOURCE__inventory__password: ${ANALYST_PASSWORD}
+      EVIDENCE_SOURCE__sales_dw__password: ${ANALYST_PASSWORD}
     volumes:
       - ./platform/evidence:/app
       - evidence_node_modules:/app/node_modules
@@ -329,6 +352,9 @@ services:
         condition: service_healthy
       sales_db:
         condition: service_started
+      sales_dw:
+        condition: service_started
+        required: false
       inventory_db:
         condition: service_started
       reviews_api:

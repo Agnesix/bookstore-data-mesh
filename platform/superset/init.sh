@@ -22,6 +22,8 @@ echo ">> Connections to data products (read-only)"
 # Postgres domains: role analyst_ro can only SELECT from schema dp.
 superset set-database-uri -d "Sales" \
   -u "postgresql+psycopg2://analyst_ro:${ANALYST_PASSWORD}@sales_db:5432/sales"
+superset set-database-uri -d "Sales warehouse" \
+  -u "postgresql+psycopg2://analyst_ro:${ANALYST_PASSWORD}@sales_dw:5432/sales_dw"
 superset set-database-uri -d "Inventory" \
   -u "postgresql+psycopg2://analyst_ro:${ANALYST_PASSWORD}@inventory_db:5432/inventory"
 # Platform DuckDB file: copies of all products + consumer domain Book Analytics.

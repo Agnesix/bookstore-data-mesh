@@ -2,18 +2,19 @@
 title: Inventory
 ---
 
-The **Inventory** domain owns the warehouse system: how many copies of each
+The **Inventory** domain is responsible for the stock: how many copies of each
 book are in stock and whether the stock level is sufficient.
 
 | | |
 |---|---|
-| **Owner** | Warehouse team |
+| **Owner** | Inventory team |
+| **System** | Stock database `inventory_db` |
 | **Technology** | PostgreSQL |
 | **Data products** | `dp.stock_levels` |
-| **Interfaces** | SQL – `localhost:5434`, schema `dp` (role `analyst_ro`) · REST – [localhost:3002](http://localhost:3002/stock_levels) |
+| **Interfaces** | SQL – `localhost:5434`, database `inventory`, schema `dp` (role `analyst_ro`) · REST – [localhost:3002](http://localhost:3002/stock_levels) |
+| **Uses data of** | – (this page adds book titles from Sales `dp.books`) |
 
-_Data on this page is read directly from the Inventory domain (PostgreSQL, schema `dp`).
-Book titles come from the catalogue of the Sales domain (`dp.books`)._
+_Data on this page is read directly from the Inventory stock database (PostgreSQL, schema `dp`)._
 
 The stock status is defined by the Inventory domain itself:
 **out_of_stock** = 0 copies, **low** = 1–4 copies, **ok** = 5 or more.

@@ -2,20 +2,22 @@
 title: Reviews
 ---
 
-The **Reviews** domain collects reader reviews: a rating from 1 to 5, a short
-text, tags and replies from the bookstore. A review is a natural JSON document,
+The **Reviews** domain is responsible for reader reviews: a rating from 1 to 5,
+a short text, tags and replies from the bookstore. A review is a natural JSON document,
 so the domain stores it in a document database.
 
 | | |
 |---|---|
-| **Owner** | Customer experience team |
-| **Technology** | MongoDB + FastAPI microservice |
+| **Owner** | Reviews team |
+| **System** | Reviews microservice `reviews_api` with database `reviews_db` |
+| **Technology** | MongoDB + FastAPI |
 | **Data products** | `/reviews`, `/ratings` |
 | **Interfaces** | REST – [localhost:8000/docs](http://localhost:8000/docs) |
+| **Uses data of** | – (this page adds book titles from Sales `dp.books`) |
 
-_The Reviews domain exposes its data only through a REST API. Evidence cannot read
+_The Reviews domain publishes its data only through a REST API. Evidence cannot read
 an API directly, so this page uses the copy made by the platform's integration
-layer (DuckDB, schema `reviews`). Book titles come from the Sales domain (`dp.books`)._
+layer (DuckDB, schema `reviews`)._
 
 ## Key figures
 

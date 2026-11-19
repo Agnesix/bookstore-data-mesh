@@ -6,11 +6,6 @@ certified_by: null
 certification_details: null
 published: false
 uuid: d7e61d47-5734-4097-8015-2e7a4e99b159
-metadata:
-  color_scheme_domain: []
-  shared_label_colors: []
-  map_label_colors: {}
-  label_colors: {}
 position:
   DASHBOARD_VERSION_KEY: v2
   ROOT_ID:
@@ -61,7 +56,7 @@ position:
     children: []
     id: CHART-T8250AE7
     meta:
-      chartId: 1
+      chartId: 3
       height: 50
       sliceName: Total revenue per title
       uuid: e5b28218-9500-4df6-8714-9e452ccb47a0
@@ -75,7 +70,7 @@ position:
     children: []
     id: CHART-XA5CO2C3
     meta:
-      chartId: 3
+      chartId: 1
       height: 50
       sliceName: Average rating per book
       uuid: 234d2fec-000c-4ac4-8c42-1153ea344686
@@ -85,5 +80,11 @@ position:
     - ROOT_ID
     - GRID_ID
     - ROW-N-LJGAM5X8
+metadata:
+  color_scheme_domain: []
+  shared_label_colors: []
+  map_label_colors: {}
+  label_colors: {}
+  native_filter_configuration: []
 theme_uuid: null
 version: 1.0.0
