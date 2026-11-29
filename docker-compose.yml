@@ -169,6 +169,8 @@ services:
         condition: service_healthy
       sales_dw_etl:
         condition: service_completed_successfully
+      contract_tests_source:
+        condition: service_completed_successfully
 
   evidence:
     image: node:${NODE_VERSION}
@@ -187,9 +189,6 @@ services:
       - analytics:/app/sources/book_analytics/db:ro
       - analytics:/app/sources/reviews/db:ro
     ports: ["3000:3000"]
-    depends_on:
-      integration:
-        condition: service_started
 
   superset_db:
     image: postgres:${POSTGRES_VERSION}
@@ -244,8 +243,6 @@ services:
     depends_on:
       superset_init:
         condition: service_completed_successfully
-      integration:
-        condition: service_started
 
   amundsen_neo4j:
     image: neo4j:${NEO4J_VERSION}
@@ -359,10 +356,8 @@ services:
         condition: service_started
       reviews_api:
         condition: service_started
-      integration:
-        condition: service_started
 
-  contract_tests:
+  contract_tests_source:
     image: datacontract/cli:${DATACONTRACT_VERSION}
     restart: "no"
     command: ["ci", "--server", "docker",
@@ -372,7 +367,6 @@ services:
       "/domains/sales/products/sales_monthly/datacontract.odcs.yaml",
       "/domains/inventory/products/stock_levels/datacontract.odcs.yaml",
       "/domains/sales/warehouse/products/book_sales/datacontract.odcs.yaml",
-      "/domains/book-analytics/products/book_overview/datacontract.odcs.yaml",
       "/domains/sellers/products/salespeople/datacontract.odcs.yaml",
       "/domains/sellers/products/bookstores/datacontract.odcs.yaml",
       "/domains/reviews/products/reviews/datacontract.odcs.yaml",
@@ -383,7 +377,6 @@ services:
       DATACONTRACT_POSTGRES_PASSWORD: ${ANALYST_PASSWORD}
     volumes:
       - ./domains:/domains:ro
-      - analytics:/data:ro
     depends_on:
       sales_db:
         condition: service_healthy
@@ -391,6 +384,18 @@ services:
         condition: service_healthy
       reviews_api:
         condition: service_healthy
+      sales_dw_etl:
+        condition: service_completed_successfully
+
+  contract_tests_consumer:
+    image: datacontract/cli:${DATACONTRACT_VERSION}
+    restart: "no"
+    command: [ "ci", "--server", "docker", "/domains/book-analytics/products/book_overview/datacontract.odcs.yaml"]
+    networks: [ mesh-net ]
+    volumes:
+      - analytics:/data:ro
+      - ./domains:/domains:ro
+    depends_on:
       integration:
         condition: service_completed_successfully
 
