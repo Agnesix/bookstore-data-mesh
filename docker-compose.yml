@@ -365,16 +365,34 @@ services:
   contract_tests:
     image: datacontract/cli:${DATACONTRACT_VERSION}
     restart: "no"
-    command: ["ci", "--server", "docker", "/domains/sales/products/books/datacontract.odcs.yaml", "/domains/sales/products/sales_by_book/datacontract.odcs.yaml", "/domains/sales/products/sales_lines/datacontract.odcs.yaml", "/domains/sales/products/sales_monthly/datacontract.odcs.yaml"]
+    command: ["ci", "--server", "docker",
+      "/domains/sales/products/books/datacontract.odcs.yaml",
+      "/domains/sales/products/sales_by_book/datacontract.odcs.yaml",
+      "/domains/sales/products/sales_lines/datacontract.odcs.yaml",
+      "/domains/sales/products/sales_monthly/datacontract.odcs.yaml",
+      "/domains/inventory/products/stock_levels/datacontract.odcs.yaml",
+      "/domains/sales/warehouse/products/book_sales/datacontract.odcs.yaml",
+      "/domains/book-analytics/products/book_overview/datacontract.odcs.yaml",
+      "/domains/sellers/products/salespeople/datacontract.odcs.yaml",
+      "/domains/sellers/products/bookstores/datacontract.odcs.yaml",
+      "/domains/reviews/products/reviews/datacontract.odcs.yaml",
+      "/domains/reviews/products/ratings/datacontract.odcs.yaml"]
     networks: [ mesh-net ]
     environment:
       DATACONTRACT_POSTGRES_USERNAME: analyst_ro
       DATACONTRACT_POSTGRES_PASSWORD: ${ANALYST_PASSWORD}
     volumes:
       - ./domains:/domains:ro
+      - analytics:/data:ro
     depends_on:
       sales_db:
         condition: service_healthy
+      inventory_db:
+        condition: service_healthy
+      reviews_api:
+        condition: service_healthy
+      integration:
+        condition: service_completed_successfully
 
 networks:
   mesh-net:

@@ -1,0 +1,81 @@
+# Data contract of the data product "reviews" (Reviews domain).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: reviews.api.reviews
+name: Reviews
+version: 1.0.0
+status: active
+domain: reviews
+description:
+  purpose: Reader reviews of books, one record per review, with replies nested inside.
+  usage: >-
+    GET /reviews returns all reviews; filter with ?isbn=... and
+    ?min_rating=... (interactive documentation at /docs).
+  limitations: >-
+    Synthetic reviews (seeded when the MongoDB volume is created). The API has
+    no declared response model, so this contract is the only formal schema of
+    the response.
+team:
+  name: Reviews team
+  members:
+    - username: reviews-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: api
+    environment: docker
+    description: Inside the compose network (used by platform jobs and contract tests).
+    location: http://reviews_api:8000/reviews
+  - server: local
+    type: api
+    environment: local
+    description: From the host computer (port published by docker compose).
+    location: http://localhost:8000/reviews
+schema:
+  - name: reviews
+    physicalName: reviews
+    physicalType: table
+    logicalType: object
+    description: Reader reviews of books, one record per review.
+    dataGranularityDescription: One record = one review.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+    properties:
+      - {name: review_id, logicalType: string, primaryKey: true, required: true, unique: true, description: Unique id of the review.}
+      - {name: isbn, logicalType: string, required: true, description: Book the review is about (same id as in the other domains).}
+      - name: rating
+        logicalType: integer
+        required: true
+        description: Rating from 1 (worst) to 5 (best).
+        logicalTypeOptions: {minimum: 1, maximum: 5}
+      - {name: title, logicalType: string, required: true, description: Short headline written by the reader.}
+      - {name: text, logicalType: string, required: true, description: Full text of the review.}
+      - {name: author_nick, logicalType: string, required: true, description: Public nickname of the reviewer.}
+      - {name: created_at, logicalType: string, required: true, description: "When the review was written (ISO 8601, e.g. 2016-09-22T00:00:00)."}
+      - name: tags
+        logicalType: array
+        description: Keywords chosen by the reader, e.g. "gift idea".
+        items:
+          name: tag
+          logicalType: string
+      - name: helpful_votes
+        logicalType: integer
+        required: true
+        description: How many readers marked the review as helpful.
+        logicalTypeOptions: {minimum: 0}
+      - {name: verified_purchase, logicalType: boolean, required: true, description: True if the reviewer bought the book in the bookstore.}
+      - name: replies
+        logicalType: array
+        description: Answers to the review, nested in the review.
+        items:
+          name: reply
+          logicalType: object
+          properties:
+            - {name: author_nick, logicalType: string, required: true, description: Who answered.}
+            - {name: text, logicalType: string, required: true, description: Text of the answer.}
+            - {name: created_at, logicalType: string, required: true, description: When the answer was written (ISO 8601).}

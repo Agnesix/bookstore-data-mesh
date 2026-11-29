@@ -1,0 +1,57 @@
+# Data contract of the data product "bookstores" (Sellers domain, HR).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: sellers.file.bookstores
+name: Bookstores
+version: 1.0.0
+status: active
+domain: sellers
+description:
+  purpose: Addresses of all bookstores of the chain.
+  usage: Reference data, e.g. city and province of a bookstore in the Sales data warehouse.
+  limitations: >-
+    Exported from the management Excel file (bookstores sheet) as CSV; updated
+    by replacing the file.
+team:
+  name: HR team
+  members:
+    - username: hr-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: local
+    environment: docker
+    description: The file as mounted into platform containers (/domains is the repository folder domains).
+    path: /domains/sellers/data/bookstores.csv
+    format: csv
+  - server: local
+    type: local
+    environment: local
+    description: The file in the repository (path relative to the repository root).
+    path: domains/sellers/data/bookstores.csv
+    format: csv
+schema:
+  - name: bookstores
+    physicalName: bookstores
+    physicalType: table
+    logicalType: object
+    description: Bookstore addresses. Exported from the management Excel file (bookstores sheet).
+    dataGranularityDescription: One row = one bookstore.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+    properties:
+      - {name: BookstoreID, logicalType: integer, primaryKey: true, required: true, unique: true, description: Bookstore identification number (same as in the Sales domain).}
+      - {name: Name, logicalType: string, required: true, unique: true, description: Bookstore name.}
+      - {name: Street, logicalType: string, required: true, description: Street (without house number).}
+      - name: PostalCode
+        logicalType: string
+        required: true
+        description: Polish postal code (NN-NNN).
+        logicalTypeOptions:
+          pattern: '^[0-9]{2}-[0-9]{3}$'
+      - {name: City, logicalType: string, required: true, description: City.}

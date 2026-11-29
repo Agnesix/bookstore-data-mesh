@@ -1,0 +1,79 @@
+# Data contract of the data product "book_overview" (Book Analytics domain, consumer-aligned).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: book-analytics.book_analytics.book_overview
+name: Book overview
+version: 1.0.0
+status: active
+domain: book-analytics
+description:
+  purpose: >-
+    One row per book combining sales (Sales), stock (Inventory) and reader
+    ratings (Reviews) - joined by isbn.
+  usage: Dashboards that need several domains at once, e.g. "well rated but out of stock".
+  limitations: >-
+    Built by the integration job from copies of the source data products;
+    as fresh as the last run of that job. avg_rating is empty for books
+    without reviews.
+team:
+  name: Analytics team
+  members:
+    - username: analytics-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: duckdb
+    environment: docker
+    description: >-
+      DuckDB file in the volume "analytics" (mounted at /data). Consumers open
+      it read-only: Superset connection "Analytics", Evidence source book_analytics.
+    database: /data/analytics.duckdb
+    schema: book_analytics
+schema:
+  - name: book_overview
+    physicalName: book_overview
+    physicalType: table
+    logicalType: object
+    description: 'One row per book: sales, stock level and reader ratings combined from three domains by ISBN.'
+    dataGranularityDescription: One row = one book of the Sales catalogue.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+      - type: sql
+        description: Every book of the catalogue is present (no book lost in the joins).
+        query: SELECT (SELECT count(*) FROM sales.books) - count(*) FROM book_analytics.book_overview
+        mustBe: 0
+        dimension: completeness
+      - type: sql
+        description: Average rating is between 1 and 5 and present exactly when there are reviews.
+        query: >-
+          SELECT count(*) FROM book_analytics.book_overview
+          WHERE avg_rating NOT BETWEEN 1 AND 5
+             OR (review_count = 0) <> (avg_rating IS NULL)
+        mustBe: 0
+        dimension: consistency
+    properties:
+      - {name: isbn, physicalType: VARCHAR, logicalType: string, primaryKey: true, required: true, unique: true, description: "Book id, the key used to join the three source domains."}
+      - {name: title, physicalType: VARCHAR, logicalType: string, required: true, description: Title (Sales domain).}
+      - {name: genre, physicalType: VARCHAR, logicalType: string, required: true, description: Genre (Sales domain).}
+      - {name: authors, physicalType: VARCHAR, logicalType: string, description: Authors (Sales domain).}
+      - {name: copies_sold, physicalType: BIGINT, logicalType: integer, required: true, description: Copies sold (Sales domain); 0 if the book was never sold.}
+      - {name: revenue, physicalType: DOUBLE, logicalType: number, required: true, description: Total revenue (Sales domain); 0 if the book was never sold.}
+      - {name: quantity_in_stock, physicalType: INTEGER, logicalType: integer, description: Copies in stock (Inventory domain).}
+      - name: stock_status
+        physicalType: VARCHAR
+        logicalType: string
+        description: out_of_stock / low / ok (Inventory domain).
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [out_of_stock, low, ok]
+            mustBe: 0
+            dimension: conformity
+      - {name: review_count, physicalType: BIGINT, logicalType: integer, required: true, description: Number of reviews (Reviews domain); 0 if there are none.}
+      - {name: avg_rating, physicalType: DOUBLE, logicalType: number, description: Average rating 1-5 (Reviews domain); empty if there are no reviews.}
