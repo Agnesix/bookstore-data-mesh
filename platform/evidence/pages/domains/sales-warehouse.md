@@ -12,7 +12,7 @@ bookstores, authors and holidays across the full sales history.
 | **Owner** | Sales team |
 | **System** | Data warehouse `sales_dw` (internal star schema `dw`) |
 | **Technology** | PostgreSQL |
-| **Data products** | `dp.book_sales`, `dp.seller_sales_monthly`, `dp.bookstore_sales_monthly`, `dp.author_sales_monthly` |
+| **Data products** | `dp.book_sales` – every sale with all attributes; consumers aggregate it themselves |
 | **Interfaces** | SQL – `localhost:5435`, database `sales_dw`, schema `dp` (role `analyst_ro`) |
 | **Uses data of** | Sales operational database (bills, books, authors), Sellers (employees, bookstore addresses) |
 
@@ -24,7 +24,7 @@ _Data on this page is read directly from the Sales data warehouse (PostgreSQL, s
 select sum(revenue)     as total_revenue,
        sum(profit)      as total_profit,
        sum(bills)       as total_bills
-from sales_dw.bookstore_sales_monthly
+from sales_dw.sales_by_bookstore
 ```
 
 <BigValue data={totals} value=total_revenue title="Revenue"/>
@@ -35,7 +35,7 @@ from sales_dw.bookstore_sales_monthly
 
 ```sql provinces
 select province, sum(profit) as profit, count(distinct bookstore) as bookstores
-from sales_dw.bookstore_sales_monthly
+from sales_dw.sales_by_bookstore
 group by province
 order by profit desc
 ```
@@ -46,7 +46,7 @@ order by profit desc
 
 ```sql top_sellers
 select seller, bookstore, seller_position, sum(copies_sold) as copies_sold, sum(profit) as profit
-from sales_dw.seller_sales_monthly
+from sales_dw.sales_by_seller
 group by seller_id, seller, bookstore, seller_position
 order by profit desc
 limit 10
@@ -58,8 +58,8 @@ limit 10
 
 ```sql top_authors
 select author, sum(copies_sold) as copies_sold
-from sales_dw.author_sales_monthly
-group by author_id, author
+from sales_dw.sales_by_author
+group by author
 order by copies_sold desc
 limit 10
 ```

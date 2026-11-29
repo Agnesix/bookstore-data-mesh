@@ -17,7 +17,7 @@ a well-described, ready-to-use dataset with a clear owner and a stable interface
 | Domain | Owner | Technology | Data products (public interface) | Type |
 |---|---|---|---|---|
 | **Sales** | sales team | PostgreSQL `sales_db` | schema `dp`: `books`, `sales_lines`, `sales_by_book`, `sales_monthly` (SQL + REST) | source-aligned |
-| **Sales – data warehouse** | sales team | PostgreSQL `sales_dw` (star schema `dw`, ETL job `sales_dw_etl`) | schema `dp`: `book_sales`, `seller_sales_monthly`, `bookstore_sales_monthly`, `author_sales_monthly` | source-aligned |
+| **Sales – data warehouse** | sales team | PostgreSQL `sales_dw` (star schema `dw`, ETL job `sales_dw_etl`) | schema `dp`: `book_sales` (one wide table) | source-aligned |
 | **Inventory** | inventory team | PostgreSQL `inventory_db` | schema `dp`: `stock_levels` (with `stock_status`) (SQL + REST) | source-aligned |
 | **Reviews** | reviews team | MongoDB `reviews_db` behind a FastAPI service `reviews_api` | REST: `/reviews` (`?isbn`, `?min_rating`), `/ratings` | source-aligned |
 | **Sellers (HR)** | HR team | CSV files | `salespeople.csv`, `bookstores.csv` | source-aligned |
