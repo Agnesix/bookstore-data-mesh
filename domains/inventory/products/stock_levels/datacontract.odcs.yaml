@@ -1,0 +1,97 @@
+# Data contract of the data product "stock_levels" (Inventory domain).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: inventory.dp.stock_levels
+name: Stock levels
+version: 1.0.0
+status: active
+domain: inventory
+description:
+  purpose: Current number of copies in stock of every book, with a simple status.
+  usage: Check availability of a book; find titles that are low or out of stock.
+  limitations: >-
+    Synthetic stock data (completed for the whole catalogue); snapshot loaded
+    when the database volume is created, no automatic refresh.
+team:
+  name: Inventory team
+  members:
+    - username: inventory-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: postgres
+    environment: docker
+    description: Inside the compose network (used by platform jobs and contract tests).
+    host: inventory_db
+    port: 5432
+    database: inventory
+    schema: dp
+    roles: &roles
+      - role: analyst_ro
+        access: read
+        description: Read-only login for analytics tools (DuckDB, Superset, Evidence).
+      - role: web_anon
+        access: read
+        description: Anonymous REST access through PostgREST (inventory_api).
+  - server: local
+    type: postgres
+    environment: local
+    description: From the host computer (port published by docker compose).
+    host: localhost
+    port: 5434
+    database: inventory
+    schema: dp
+    roles: *roles
+schema:
+  - name: stock_levels
+    physicalName: stock_levels
+    physicalType: view
+    logicalType: object
+    description: Current stock level of each book with a status (out_of_stock / low / ok).
+    dataGranularityDescription: One row = one book.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+      - type: sql
+        description: Stock is never negative.
+        query: SELECT count(*) FROM dp.stock_levels WHERE quantity_in_stock < 0
+        mustBe: 0
+        dimension: conformity
+      - type: sql
+        description: stock_status follows the rule 0 = out_of_stock, 1-4 = low, 5+ = ok.
+        query: >-
+          SELECT count(*) FROM dp.stock_levels
+          WHERE stock_status <> CASE WHEN quantity_in_stock = 0 THEN 'out_of_stock'
+                                     WHEN quantity_in_stock < 5 THEN 'low'
+                                     ELSE 'ok' END
+        mustBe: 0
+        dimension: consistency
+    properties:
+      - name: isbn
+        physicalType: character varying(17)
+        logicalType: string
+        primaryKey: true
+        required: true
+        unique: true
+        description: Book id (same as in the Sales domain, see sales.dp.books).
+      - name: quantity_in_stock
+        physicalType: integer
+        logicalType: integer
+        required: true
+        description: Copies currently in stock.
+      - name: stock_status
+        physicalType: text
+        logicalType: string
+        required: true
+        description: out_of_stock = 0 copies, low = 1-4 copies, ok = 5 or more.
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [out_of_stock, low, ok]
+            mustBe: 0
+            dimension: conformity

@@ -1,0 +1,56 @@
+# Data contract of the data product "ratings" (Reviews domain).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: reviews.api.ratings
+name: Ratings
+version: 1.0.0
+status: active
+domain: reviews
+description:
+  purpose: Average rating and number of reviews of every reviewed book.
+  usage: GET /ratings; join to other domains by isbn.
+  limitations: >-
+    Computed by the API from the reviews on every request. Books without
+    reviews are not included.
+team:
+  name: Reviews team
+  members:
+    - username: reviews-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: api
+    environment: docker
+    description: Inside the compose network (used by platform jobs and contract tests).
+    location: http://reviews_api:8000/ratings
+  - server: local
+    type: api
+    environment: local
+    description: From the host computer (port published by docker compose).
+    location: http://localhost:8000/ratings
+schema:
+  - name: ratings
+    physicalName: ratings
+    physicalType: table
+    logicalType: object
+    description: Average rating and number of reviews for every reviewed book.
+    dataGranularityDescription: One record = one book with at least one review.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+    properties:
+      - {name: isbn, logicalType: string, primaryKey: true, required: true, unique: true, description: Book id.}
+      - name: avg_rating
+        logicalType: number
+        required: true
+        description: Average rating (1-5), rounded to 2 decimal places.
+        logicalTypeOptions: {minimum: 1, maximum: 5}
+      - name: review_count
+        logicalType: integer
+        required: true
+        description: Number of reviews of the book.
+        logicalTypeOptions: {minimum: 1}

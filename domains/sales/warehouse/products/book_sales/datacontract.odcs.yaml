@@ -1,0 +1,152 @@
+# Data contract of the data product "book_sales" (Sales domain, data warehouse).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: sales.warehouse.book_sales
+name: Book sales (warehouse)
+version: 1.0.0
+status: active
+domain: sales
+description:
+  purpose: >-
+    Every book sale (bill line) with all attributes of date, time, book,
+    seller, bookstore and payment spelled out - one wide table for analysis.
+  usage: >-
+    Self-service analysis in Superset / DuckDB without knowing the star schema.
+    The only data product of the warehouse: aggregate it with GROUP BY (per
+    seller, bookstore, author, month ...) instead of asking for new views.
+  limitations: >-
+    Rebuilt from the operational Sales database by the sales_dw_etl job on
+    every run. The seller's personal id (PIN) is not published - use seller_id.
+team:
+  name: Sales team
+  members:
+    - username: sales-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: postgres
+    environment: docker
+    description: Inside the compose network (used by platform jobs and contract tests).
+    host: sales_dw
+    port: 5432
+    database: sales_dw
+    schema: dp
+    roles: &roles
+      - role: analyst_ro
+        access: read
+        description: Read-only login for analytics tools (DuckDB, Superset, Evidence).
+  - server: local
+    type: postgres
+    environment: local
+    description: From the host computer (port published by docker compose).
+    host: localhost
+    port: 5435
+    database: sales_dw
+    schema: dp
+    roles: *roles
+schema:
+  - name: book_sales
+    physicalName: book_sales
+    physicalType: view
+    logicalType: object
+    description: >-
+      Every book sale (bill line) with date, time, book, seller, bookstore and
+      payment attributes. Full history of the Sales domain.
+    dataGranularityDescription: One row = one book on one bill.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+      - type: library
+        metric: duplicateValues
+        arguments:
+          properties: [bill_number, isbn]
+        mustBe: 0
+        dimension: uniqueness
+        description: A book appears at most once on a bill.
+      - type: sql
+        description: Profit is revenue minus purchase price.
+        query: SELECT count(*) FROM dp.book_sales WHERE abs(profit - (revenue - purchase_price)) > 0.005
+        mustBe: 0
+        dimension: consistency
+      - type: sql
+        description: A bill is never paid before the sale.
+        query: SELECT count(*) FROM dp.book_sales WHERE payment_date < sale_date
+        mustBe: 0
+        dimension: consistency
+      - type: sql
+        description: Every line sells at least one copy.
+        query: SELECT count(*) FROM dp.book_sales WHERE copies <= 0
+        mustBe: 0
+        dimension: conformity
+    properties:
+      - {name: bill_number, physicalType: character varying(15), logicalType: string, required: true, description: Number of the bill.}
+      - {name: sale_date, physicalType: date, logicalType: date, required: true, description: Day of the sale.}
+      - {name: year, physicalType: smallint, logicalType: integer, required: true, description: Year of the sale.}
+      - {name: month, physicalType: character varying(10), logicalType: string, required: true, description: Month name (January ... December).}
+      - {name: month_no, physicalType: smallint, logicalType: integer, required: true, description: Month number 1-12.}
+      - {name: day_of_week, physicalType: character varying(10), logicalType: string, required: true, description: Day name (Monday ... Sunday).}
+      - {name: working_day, physicalType: character varying(15), logicalType: string, required: true, description: "working day / day off."}
+      - {name: vacation, physicalType: character varying(20), logicalType: string, required: true, description: "non-holiday / summer holiday / winter holiday (school breaks)."}
+      - {name: holiday, physicalType: character varying(50), logicalType: string, description: Name of the public holiday; empty on other days.}
+      - {name: before_holiday_day, physicalType: character varying(62), logicalType: string, description: 'Filled on the day before a holiday, e.g. "tomorrow is Christmas".'}
+      - {name: payment_date, physicalType: date, logicalType: date, required: true, description: Day the bill was paid.}
+      - {name: hour, physicalType: smallint, logicalType: integer, required: true, description: Hour of the sale 0-23.}
+      - {name: time_of_day, physicalType: character varying(20), logicalType: string, required: true, description: 'Part of the day, e.g. "between 9 and 12".'}
+      - {name: isbn, physicalType: character varying(17), logicalType: string, required: true, description: Book id (see sales.dp.books).}
+      - {name: title, physicalType: character varying(30), logicalType: string, required: true, description: Title of the book.}
+      - {name: genre, physicalType: character varying(15), logicalType: string, required: true, description: Genre of the book.}
+      - {name: authors, physicalType: text, logicalType: string, required: true, description: "Authors of the book, separated by commas (a co-written book lists all co-authors)."}
+      - name: price_category
+        physicalType: character varying(15)
+        logicalType: string
+        required: true
+        description: occasion (< 20), cheap (< 50), typical (< 90), expensive (< 150), absurd (>= 150).
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [occasion, cheap, typical, expensive, absurd]
+            mustBe: 0
+            dimension: conformity
+      - {name: seller_id, physicalType: integer, logicalType: integer, required: true, description: Warehouse identifier of the seller (the personal identification number is not published).}
+      - {name: seller, physicalType: character varying(50), logicalType: string, required: true, description: Name and surname of the seller.}
+      - {name: seller_age_category, physicalType: character varying(20), logicalType: string, required: true, description: 'Age group of the seller on the reference date, e.g. "between 30 and 49".'}
+      - name: seller_education
+        physicalType: character varying(20)
+        logicalType: string
+        required: true
+        description: Highest education of the seller, normalised spelling.
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [primary, secondary, technician, BSc, engineer, MSc, PhD, professor]
+            mustBe: 0
+            dimension: conformity
+      - {name: seller_position, physicalType: character varying(15), logicalType: string, required: true, description: "seller / director."}
+      - {name: seller_work_experience, physicalType: character varying(30), logicalType: string, required: true, description: 'Work experience group, e.g. "more than five years".'}
+      - {name: bookstore, physicalType: character varying(25), logicalType: string, required: true, description: Name of the bookstore.}
+      - {name: city, physicalType: character varying(20), logicalType: string, required: true, description: City of the bookstore.}
+      - {name: province, physicalType: character varying(20), logicalType: string, required: true, description: Province of the bookstore.}
+      - {name: bookstore_size, physicalType: character varying(10), logicalType: string, required: true, description: Size category of the bookstore.}
+      - {name: checkout_position, physicalType: character varying(20), logicalType: string, required: true, description: Where in the bookstore the checkout is.}
+      - name: payment_method
+        physicalType: character varying(10)
+        logicalType: string
+        required: true
+        description: How the bill was paid.
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [card, cash, check]
+            mustBe: 0
+            dimension: conformity
+      - {name: copies, physicalType: integer, logicalType: integer, required: true, description: Number of copies of the book on the bill.}
+      - {name: revenue, physicalType: "numeric(12,2)", logicalType: number, required: true, description: "Paid by the customer: unit price x copies."}
+      - {name: purchase_price, physicalType: "numeric(12,2)", logicalType: number, required: true, description: "Paid to the publisher: revenue / 1.07."}
+      - {name: profit, physicalType: "numeric(12,2)", logicalType: number, required: true, description: "Bookstore margin (7%): revenue - purchase_price."}

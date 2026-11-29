@@ -1,0 +1,105 @@
+# Data contract of the data product "salespeople" (Sellers domain, HR).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: sellers.file.salespeople
+name: Salespeople
+version: 1.0.0
+status: active
+domain: sellers
+description:
+  purpose: Employees of all bookstores (salespeople and directors) with HR attributes.
+  usage: Reference data about sellers, e.g. for the Sales data warehouse.
+  limitations: >-
+    Exported from the management Excel file (employees sheet) as CSV; updated
+    by replacing the file. Contains sensitive personal data (PIN, date of
+    birth). Education uses raw HR spellings (e.g. Phd, profesor).
+team:
+  name: HR team
+  members:
+    - username: hr-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: local
+    environment: docker
+    description: The file as mounted into platform containers (/domains is the repository folder domains).
+    path: /domains/sellers/data/salespeople.csv
+    format: csv
+  - server: local
+    type: local
+    environment: local
+    description: The file in the repository (path relative to the repository root).
+    path: domains/sellers/data/salespeople.csv
+    format: csv
+schema:
+  - name: salespeople
+    physicalName: salespeople
+    physicalType: table
+    logicalType: object
+    description: Employees of all bookstores (salespeople and directors) with HR attributes.
+    dataGranularityDescription: One row = one employee (current and former).
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+      - type: sql
+        description: PIN has exactly 11 digits.
+        query: SELECT count(*) FROM salespeople WHERE NOT regexp_full_match(CAST(PIN AS VARCHAR), '[0-9]{11}')
+        mustBe: 0
+        dimension: conformity
+      - type: sql
+        description: Nobody leaves before being employed.
+        query: SELECT count(*) FROM salespeople WHERE TerminationDate < EmploymentDate
+        mustBe: 0
+        dimension: consistency
+      - type: sql
+        description: Every bookstore has exactly one current director.
+        query: >-
+          SELECT count(*) FROM (SELECT BookstoreID FROM salespeople
+          WHERE Position = 'director' AND TerminationDate IS NULL
+          GROUP BY BookstoreID HAVING count(*) <> 1)
+        mustBe: 0
+        dimension: consistency
+    properties:
+      - name: PIN
+        logicalType: integer
+        primaryKey: true
+        required: true
+        unique: true
+        classification: restricted
+        description: Personal identification number (11 digits). Sensitive personal data.
+      - {name: Name, logicalType: string, required: true, description: First name.}
+      - {name: Surname, logicalType: string, required: true, description: Last name.}
+      - name: BookstoreID
+        logicalType: integer
+        required: true
+        description: Bookstore the person works in (see sellers.file.bookstores).
+        logicalTypeOptions: {minimum: 1}
+      - {name: DateOfBirth, logicalType: date, required: true, classification: restricted, description: Date of birth (YYYY-MM-DD). Sensitive personal data.}
+      - name: Education
+        logicalType: string
+        required: true
+        description: "Highest education as recorded by HR: primary, secondary, technician, BSc, engineer, MSc, Phd, profesor."
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [primary, secondary, technician, BSc, engineer, MSc, Phd, profesor]
+            mustBe: 0
+            dimension: conformity
+      - name: Position
+        logicalType: string
+        required: true
+        description: "Job position: salesperson or director."
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [salesperson, director]
+            mustBe: 0
+            dimension: conformity
+      - {name: EmploymentDate, logicalType: date, required: true, description: First day of employment (YYYY-MM-DD).}
+      - {name: TerminationDate, logicalType: date, description: Last day of employment (YYYY-MM-DD); empty if still employed.}
