@@ -1,0 +1,155 @@
+# Data contract of the data product "sales_lines" (Sales domain).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: sales.dp.sales_lines
+name: Sales lines
+version: 1.0.0
+status: active
+domain: sales
+description:
+  purpose: Every sold book on every bill - the most detailed sales data.
+  usage: Base for any sales analysis (per book, bookstore, payment method, day).
+  limitations: >-
+    Snapshot loaded once from the BillMaster dump; no automatic refresh.
+    Contains salesperson_pin, a personal id (to be masked, see open points).
+team:
+  name: Sales team
+  members:
+    - username: sales-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: postgres
+    environment: docker
+    description: Inside the compose network (used by platform jobs and contract tests).
+    host: sales_db
+    port: 5432
+    database: sales
+    schema: dp
+    roles: &roles
+      - role: analyst_ro
+        access: read
+        description: Read-only login for analytics tools (DuckDB, Superset, Evidence).
+      - role: web_anon
+        access: read
+        description: Anonymous REST access through PostgREST (sales_api).
+  - server: local
+    type: postgres
+    environment: local
+    description: From the host computer (port published by docker compose).
+    host: localhost
+    port: 5433
+    database: sales
+    schema: dp
+    roles: *roles
+schema:
+  - name: sales_lines
+    physicalName: sales_lines
+    physicalType: view
+    logicalType: object
+    description: 'Sales lines: book, bill, date, number of copies and revenue.'
+    dataGranularityDescription: One row = one book on one bill.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+      - type: library
+        metric: duplicateValues
+        arguments:
+          properties: [bill_number, isbn]
+        mustBe: 0
+        dimension: uniqueness
+        description: A book appears at most once on a bill.
+      - type: sql
+        description: Revenue is unit price times number of copies.
+        query: SELECT count(*) FROM dp.sales_lines WHERE revenue <> unit_price * copies
+        mustBe: 0
+        dimension: consistency
+      - type: sql
+        description: Every line sells at least one copy at a positive price.
+        query: SELECT count(*) FROM dp.sales_lines WHERE copies <= 0 OR unit_price <= 0
+        mustBe: 0
+        dimension: conformity
+    properties:
+      - name: bill_number
+        physicalType: character varying(15)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 15
+        required: true
+        description: Number of the bill.
+      - name: sale_date
+        physicalType: date
+        logicalType: date
+        required: true
+        description: Day of the sale.
+      - name: isbn
+        physicalType: character varying(17)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 17
+        required: true
+        description: Book id (see data product sales.dp.books).
+      - name: title
+        physicalType: character varying(30)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 30
+        required: true
+        description: Title of the book.
+      - name: genre
+        physicalType: character varying(15)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 15
+        required: true
+        description: Genre of the book.
+      - name: copies
+        physicalType: integer
+        logicalType: integer
+        required: true
+        description: Number of copies of the book on the bill.
+      - name: unit_price
+        physicalType: numeric(6,2)
+        logicalType: number
+        required: true
+        description: Price of one copy.
+      - name: revenue
+        physicalType: numeric
+        logicalType: number
+        required: true
+        description: Line revenue = unit price x number of copies.
+      - name: payment_method
+        physicalType: character varying(15)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 15
+        required: true
+        description: How the bill was paid.
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [card, cash, check]
+            mustBe: 0
+            dimension: conformity
+      - name: bookstore
+        physicalType: character varying(25)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 25
+        required: true
+        description: Name of the bookstore that issued the bill.
+      - name: salesperson_pin
+        physicalType: character varying(11)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 11
+        required: true
+        classification: restricted
+        description: >-
+          Personal identification number (11 digits) of the salesperson.
+          Sensitive personal data.

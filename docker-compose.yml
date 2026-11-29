@@ -362,6 +362,19 @@ services:
       integration:
         condition: service_started
 
+  contract_tests:
+    image: datacontract/cli:${DATACONTRACT_VERSION}
+    restart: "no"
+    command: ["ci", "--server", "docker", "/domains/sales/products/books/datacontract.odcs.yaml", "/domains/sales/products/sales_by_book/datacontract.odcs.yaml", "/domains/sales/products/sales_lines/datacontract.odcs.yaml", "/domains/sales/products/sales_monthly/datacontract.odcs.yaml"]
+    networks: [ mesh-net ]
+    environment:
+      DATACONTRACT_POSTGRES_USERNAME: analyst_ro
+      DATACONTRACT_POSTGRES_PASSWORD: ${ANALYST_PASSWORD}
+    volumes:
+      - ./domains:/domains:ro
+    depends_on:
+      sales_db:
+        condition: service_healthy
 
 networks:
   mesh-net:

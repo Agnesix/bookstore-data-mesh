@@ -1,0 +1,86 @@
+# Data contract of the data product "sales_monthly" (Sales domain).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: sales.dp.sales_monthly
+name: Sales monthly
+version: 1.0.0
+status: active
+domain: sales
+description:
+  purpose: Sales of the whole bookstore chain aggregated by month.
+  usage: Trends over time (copies, revenue, number of bills per month).
+  limitations: >-
+    Snapshot loaded once from the BillMaster dump; no automatic refresh.
+    Months without any sale are not included.
+team:
+  name: Sales team
+  members:
+    - username: sales-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: postgres
+    environment: docker
+    description: Inside the compose network (used by platform jobs and contract tests).
+    host: sales_db
+    port: 5432
+    database: sales
+    schema: dp
+    roles: &roles
+      - role: analyst_ro
+        access: read
+        description: Read-only login for analytics tools (DuckDB, Superset, Evidence).
+      - role: web_anon
+        access: read
+        description: Anonymous REST access through PostgREST (sales_api).
+  - server: local
+    type: postgres
+    environment: local
+    description: From the host computer (port published by docker compose).
+    host: localhost
+    port: 5433
+    database: sales
+    schema: dp
+    roles: *roles
+schema:
+  - name: sales_monthly
+    physicalName: sales_monthly
+    physicalType: view
+    logicalType: object
+    description: Sales aggregated by month.
+    dataGranularityDescription: One row = one calendar month with at least one sale.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+      - type: sql
+        description: The month is always the first day of the month.
+        query: SELECT count(*) FROM dp.sales_monthly WHERE extract(day FROM month) <> 1
+        mustBe: 0
+        dimension: conformity
+    properties:
+      - name: month
+        physicalType: date
+        logicalType: date
+        primaryKey: true
+        required: true
+        unique: true
+        description: First day of the month.
+      - name: copies_sold
+        physicalType: bigint
+        logicalType: integer
+        required: true
+        description: Copies sold in the month.
+      - name: revenue
+        physicalType: numeric
+        logicalType: number
+        required: true
+        description: Revenue in the month.
+      - name: bills
+        physicalType: bigint
+        logicalType: integer
+        required: true
+        description: Number of bills issued in the month.

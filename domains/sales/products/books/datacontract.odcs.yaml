@@ -1,0 +1,95 @@
+# Data contract of the data product "books" (Sales domain).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: sales.dp.books
+name: Books
+version: 1.0.0
+status: active
+domain: sales
+description:
+  purpose: >-
+    Book catalogue of the bookstore with the shared book id (isbn) that every
+    other domain uses to refer to a book.
+  usage: Look up title, genre and authors of a book by its isbn.
+  limitations: >-
+    Snapshot loaded once from the BillMaster dump; no automatic refresh.
+team:
+  name: Sales team
+  members:
+    - username: sales-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: postgres
+    environment: docker
+    description: Inside the compose network (used by platform jobs and contract tests).
+    host: sales_db
+    port: 5432
+    database: sales
+    schema: dp
+    roles: &roles
+      - role: analyst_ro
+        access: read
+        description: Read-only login for analytics tools (DuckDB, Superset, Evidence).
+      - role: web_anon
+        access: read
+        description: Anonymous REST access through PostgREST (sales_api).
+  - server: local
+    type: postgres
+    environment: local
+    description: From the host computer (port published by docker compose).
+    host: localhost
+    port: 5433
+    database: sales
+    schema: dp
+    roles: *roles
+schema:
+  - name: books
+    physicalName: books
+    physicalType: view
+    logicalType: object
+    description: 'Book catalogue: ISBN, title, genre and authors.'
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+    properties:
+      - name: isbn
+        physicalType: character varying(17)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 17
+        primaryKey: true
+        required: true
+        unique: true
+        description: Book id (ISBN), the same in every domain.
+        examples: ["0-00-8544-66222-5"]
+      - name: title
+        physicalType: character varying(30)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 30
+        required: true
+        description: Title of the book.
+      - name: genre
+        physicalType: character varying(15)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 15
+        required: true
+        description: Genre of the book.
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [album, cooking, drama, encyclopedia, fantasy, history,
+                            informatics, language, magazine, other, poetry, thriller]
+            mustBe: 0
+            dimension: conformity
+      - name: authors
+        physicalType: text
+        logicalType: string
+        description: Authors separated by commas; empty if unknown.

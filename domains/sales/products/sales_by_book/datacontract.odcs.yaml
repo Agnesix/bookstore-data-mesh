@@ -1,0 +1,102 @@
+# Data contract of the data product "sales_by_book" (Sales domain).
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: sales.dp.sales_by_book
+name: Sales by book
+version: 1.0.0
+status: active
+domain: sales
+description:
+  purpose: Total sales of every book that was sold at least once.
+  usage: Rankings of titles, joining sales figures to other domains by isbn.
+  limitations: >-
+    Snapshot loaded once from the BillMaster dump; no automatic refresh.
+    Books that were never sold are not included.
+team:
+  name: Sales team
+  members:
+    - username: sales-team@bookstore.example
+      role: owner
+servers:
+  - server: docker
+    type: postgres
+    environment: docker
+    description: Inside the compose network (used by platform jobs and contract tests).
+    host: sales_db
+    port: 5432
+    database: sales
+    schema: dp
+    roles: &roles
+      - role: analyst_ro
+        access: read
+        description: Read-only login for analytics tools (DuckDB, Superset, Evidence).
+      - role: web_anon
+        access: read
+        description: Anonymous REST access through PostgREST (sales_api).
+  - server: local
+    type: postgres
+    environment: local
+    description: From the host computer (port published by docker compose).
+    host: localhost
+    port: 5433
+    database: sales
+    schema: dp
+    roles: *roles
+schema:
+  - name: sales_by_book
+    physicalName: sales_by_book
+    physicalType: view
+    logicalType: object
+    description: 'Total sales per book: copies, revenue and number of bills.'
+    dataGranularityDescription: One row = one book.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+      - type: sql
+        description: Every listed book was sold at least once.
+        query: SELECT count(*) FROM dp.sales_by_book WHERE copies_sold <= 0 OR bills <= 0
+        mustBe: 0
+        dimension: conformity
+    properties:
+      - name: isbn
+        physicalType: character varying(17)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 17
+        primaryKey: true
+        required: true
+        unique: true
+        description: Book id (see data product sales.dp.books).
+      - name: title
+        physicalType: character varying(30)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 30
+        required: true
+        description: Title of the book.
+      - name: genre
+        physicalType: character varying(15)
+        logicalType: string
+        logicalTypeOptions:
+          maxLength: 15
+        required: true
+        description: Genre of the book.
+      - name: copies_sold
+        physicalType: bigint
+        logicalType: integer
+        required: true
+        description: Total number of copies sold.
+      - name: revenue
+        physicalType: numeric
+        logicalType: number
+        required: true
+        description: Total revenue of the book.
+      - name: bills
+        physicalType: bigint
+        logicalType: integer
+        required: true
+        description: Number of bills the book appears on.
