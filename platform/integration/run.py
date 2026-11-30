@@ -2,15 +2,21 @@
 Platform: integration layer (DuckDB).
 
 Builds the analytics database file from the data products of all domains.
-The actual logic lives in SQL files; this script only:
-  1. registers the Postgres credentials (passwords come from environment
-     variables, which a .sql file cannot read),
-  2. runs the platform's build.sql (1:1 copies of all data products),
-  3. runs the SQL owned by domains that build their own products in
-     DuckDB: every domains/<domain>/duckdb/*.sql file, in name order,
-  4. swaps the finished file into place, so consumers (Superset, Evidence)
+There is no hand-written list of products: every data contract
+(domains/**/products/<product>/datacontract.odcs.yaml) says where its product
+lives (server "docker") and which columns it has, and this script copies it.
+Adding a product to the analytics layer = adding its contract.
+
+  1. for every contract of a source product (postgres, CSV file or REST API)
+     copy the product into the schema named after its database / domain,
+     with the contract's descriptions as comments,
+  2. skip columns the contract marks "classification: restricted" (personal
+     data): they never reach the analytics layer (governance rule),
+  3. run the SQL owned by domains that build their own products in DuckDB:
+     every domains/<domain>/duckdb/*.sql file, in name order,
+  4. swap the finished file into place, so consumers (Superset, Evidence)
      never see a half-built database.
-The platform provides the engine; the domains own the logic.
+The platform provides the engine; the domains own the logic and the contracts.
 
 Every run rebuilds the file from scratch, so the result is always
 reproducible from the sources.
@@ -20,22 +26,92 @@ import os
 import time
 
 import duckdb
+import yaml
 
 OUTPUT_PATH = os.getenv("OUTPUT_PATH", "/data/analytics.duckdb")
-BUILD_SQL = os.getenv("BUILD_SQL", "/job/build.sql")
 DOMAINS_DIR = os.getenv("DOMAINS_DIR", "/domains")
+SERVER = os.getenv("CONTRACT_SERVER", "docker")
+ANALYST_USER = "analyst_ro"
 ANALYST_PASSWORD = os.environ["ANALYST_PASSWORD"]
-
-POSTGRES_DOMAINS = {
-    "sales_pg": ("sales_db", "sales"),
-    "sales_dw_pg": ("sales_dw", "sales_dw"),
-    "inventory_pg": ("inventory_db", "inventory"),
-}
 
 
 def quote(value: str) -> str:
     """SQL string literal (single quotes doubled)."""
-    return "'" + value.replace("'", "''") + "'"
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def ident(name: str) -> str:
+    """SQL identifier in double quotes (keeps names like "PIN" as they are)."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def contract_paths() -> list:
+    patterns = [os.path.join(DOMAINS_DIR, "*", "products", "*", "datacontract.odcs.yaml"),
+                os.path.join(DOMAINS_DIR, "*", "*", "products", "*", "datacontract.odcs.yaml")]
+    return sorted(p for pattern in patterns for p in glob.glob(pattern))
+
+
+def source_relation(con, server: dict, physical_name: str, attached: dict) -> str:
+    """SQL expression that reads one product from its server."""
+    kind = server["type"]
+    if kind in ("postgres", "postgresql"):
+        key = (server["host"], server.get("port", 5432), server["database"])
+        if key not in attached:
+            alias = f"src_{len(attached)}"
+            con.execute(f"""
+                CREATE SECRET {alias}_secret (
+                    TYPE postgres, HOST {quote(key[0])}, PORT {int(key[1])},
+                    DATABASE {quote(key[2])},
+                    USER {quote(ANALYST_USER)}, PASSWORD {quote(ANALYST_PASSWORD)})""")
+            con.execute(f"ATTACH '' AS {alias} (TYPE postgres, SECRET {alias}_secret, READ_ONLY)")
+            attached[key] = alias
+        return f"{attached[key]}.{ident(server.get('schema', 'public'))}.{ident(physical_name)}"
+    if kind == "local":
+        return f"read_csv({quote(server['path'])}, header = true)"
+    if kind == "api":
+        return f"read_json({quote(server['location'])})"
+    raise ValueError(f"unsupported server type '{kind}'")
+
+
+def target_schema(contract: dict, server: dict) -> str:
+    """Postgres products land in a schema named after their database (sales,
+    sales_dw, inventory); files and APIs in a schema named after the domain."""
+    if server["type"] in ("postgres", "postgresql"):
+        return server["database"]
+    return contract["domain"]
+
+
+def copy_products(con) -> None:
+    con.execute("SET force_download = true")  # read_json over HTTP (FastAPI answers HEAD with 405)
+    attached = {}
+    for path in contract_paths():
+        with open(path, encoding="utf-8") as f:
+            contract = yaml.safe_load(f)
+        server = next((s for s in contract.get("servers", []) if s["server"] == SERVER), None)
+        if server is None:
+            raise ValueError(f"{path}: no server '{SERVER}'")
+        if server["type"] == "duckdb":
+            continue  # built inside DuckDB by its own domain (step 3)
+        schema = target_schema(contract, server)
+        con.execute(f"CREATE SCHEMA IF NOT EXISTS {ident(schema)}")
+        for obj in contract["schema"]:
+            name = obj.get("physicalName", obj["name"])
+            props = obj.get("properties", [])
+            public = [p for p in props if p.get("classification") != "restricted"]
+            skipped = [p["name"] for p in props if p.get("classification") == "restricted"]
+            columns = ", ".join(ident(p["name"]) for p in public)
+            table = f"{ident(schema)}.{ident(name)}"
+            con.execute(f"CREATE TABLE {table} AS SELECT {columns} "
+                        f"FROM {source_relation(con, server, name, attached)}")
+            if obj.get("description"):
+                con.execute(f"COMMENT ON TABLE {table} IS {quote(obj['description'])}")
+            for p in public:
+                if p.get("description"):
+                    con.execute(f"COMMENT ON COLUMN {table}.{ident(p['name'])} IS {quote(p['description'])}")
+            note = f" (restricted, not copied: {', '.join(skipped)})" if skipped else ""
+            print(f"Copied {contract['id']} -> {schema}.{name}{note}")
+    for alias in attached.values():
+        con.execute(f"DETACH {alias}")
 
 
 def main() -> None:
@@ -47,26 +123,19 @@ def main() -> None:
             os.remove(leftover)
 
     con = duckdb.connect(tmp_path)
+    copy_products(con)
 
-    for secret, (host, database) in POSTGRES_DOMAINS.items():
-        con.execute(f"""
-            CREATE SECRET {secret} (
-                TYPE postgres, HOST {quote(host)}, PORT 5432, DATABASE {quote(database)},
-                USER 'analyst_ro', PASSWORD {quote(ANALYST_PASSWORD)}
-            )""")
-
-    domain_sql = sorted(glob.glob(os.path.join(DOMAINS_DIR, "*", "duckdb", "*.sql")))
-    for path in [BUILD_SQL] + domain_sql:
+    for path in sorted(glob.glob(os.path.join(DOMAINS_DIR, "*", "duckdb", "*.sql"))):
         print(f"Running {path} ...")
         with open(path, encoding="utf-8") as f:
             con.execute(f.read())
 
     tables = con.execute("""
-        SELECT schema_name, table_name, estimated_size
-        FROM duckdb_tables() WHERE database_name = current_database()
+        SELECT schema_name, table_name FROM duckdb_tables()
+        WHERE database_name = current_database()
         ORDER BY schema_name, table_name""").fetchall()
-    for schema, table, _ in tables:
-        rows = con.execute(f'SELECT count(*) FROM "{schema}"."{table}"').fetchone()[0]
+    for schema, table in tables:
+        rows = con.execute(f"SELECT count(*) FROM {ident(schema)}.{ident(table)}").fetchone()[0]
         print(f"  {schema + '.' + table:<30} {rows:>6} rows")
 
     con.execute("CHECKPOINT")
