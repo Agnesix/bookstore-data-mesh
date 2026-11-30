@@ -5,7 +5,7 @@
 -- Sales (sales, revenue), Inventory (stock) and Reviews (ratings).
 -- Joined by "isbn". Owner: Book Analytics domain.
 -- Runs in the platform's DuckDB engine, after the platform has
--- copied all source data products (build.sql).
+-- copied all source data products (from their data contracts, run.py).
 -- =====================================================================
 
 CREATE SCHEMA book_analytics;

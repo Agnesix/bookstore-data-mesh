@@ -158,7 +158,6 @@ services:
       ANALYST_PASSWORD: ${ANALYST_PASSWORD}
     volumes:
       - analytics:/data
-      - ./domains/sellers/data:/sources/sellers:ro
       - ./domains:/domains:ro
     depends_on:
       sales_db:
