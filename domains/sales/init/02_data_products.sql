@@ -25,6 +25,13 @@ FROM public.book b
 GROUP BY b.isbn, b.title, b.genre;
 
 -- Sales lines: one row = one book on one bill
+CREATE TABLE public.seller_pseudonym
+(
+    seller_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    pin character varying(11) NOT NULL UNIQUE REFERENCES public.salesperson (pin)
+);
+INSERT INTO public.seller_pseudonym (pin) SELECT pin FROM public.salesperson ORDER BY md5(pin);
+
 CREATE VIEW dp.sales_lines AS
 SELECT bi.billnumber                AS bill_number,
        bi.issuedate::date           AS sale_date,
@@ -36,11 +43,12 @@ SELECT bi.billnumber                AS bill_number,
        bs.price * bs.numberofcopies AS revenue,
        bi.payment                   AS payment_method,
        st.name                      AS bookstore,
-       bi.fk_salesperson            AS salesperson_pin
+       sp.seller_id
 FROM public.booksale bs
          JOIN public.bill bi      ON bi.billnumber = bs.fk_bill
          JOIN public.book b       ON b.isbn = bs.fk_book
-         JOIN public.bookstore st ON st.identificationnumber = bi.fk_bookstore;
+         JOIN public.bookstore st ON st.identificationnumber = bi.fk_bookstore
+         JOIN public.seller_pseudonym sp ON sp.pin = bi.fk_salesperson;
 
 -- Total sales per book
 CREATE VIEW dp.sales_by_book AS

@@ -21,7 +21,9 @@ Usage:
                              (POSTGRES_USER / POSTGRES_PASSWORD)
 
 Validation = both files against the official JSON schemas (stored in
-schemas/, so it works offline) + consistency between them. Tests = the
+schemas/, so it works offline) + consistency between them + governance
+rules of the platform (personal data only in products with limited
+visibility). Tests = the
 datacontract-cli "ci" command on server "docker" of each contract.
 Descriptions live only in the contracts; "describe" copies them to the
 databases so that psql users and the PostgREST API documentation see them too.
@@ -42,6 +44,9 @@ SCHEMAS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schemas"
 SERVER = "docker"
 CONTRACT_FILE = "datacontract.odcs.yaml"
 PRODUCT_FILE = "dataproduct.yaml"
+# ODPS visibilities that limit who may use a product; columns classified
+# "restricted" (personal data) are allowed only in such products.
+LIMITED_VISIBILITY = {"private", "invitation"}
 
 
 def product_dirs() -> list:
@@ -98,6 +103,14 @@ def validate(dirs: list) -> list:
         ref = (((product.get("product") or {}).get("contract") or {}).get("default") or {}).get("$ref")
         if ref and not os.path.exists(os.path.normpath(os.path.join(d, ref))):
             errors.append(f"{rel}: contract $ref '{ref}' does not exist")
+        # Governance rule: personal data only in products shared with chosen consumers
+        restricted = [p["name"] for o in contract.get("schema") or []
+                      for p in o.get("properties") or [] if p.get("classification") == "restricted"]
+        visibility = details.get("visibility")
+        if restricted and visibility not in LIMITED_VISIBILITY:
+            errors.append(f"{rel}: restricted column(s) {', '.join(restricted)} in a product with "
+                          f"visibility '{visibility}' - publish them only with visibility "
+                          f"{' or '.join(sorted(LIMITED_VISIBILITY))}, or remove them")
         server = docker_server(contract)
         if server is None:
             errors.append(f"{rel}: contract has no server '{SERVER}'")

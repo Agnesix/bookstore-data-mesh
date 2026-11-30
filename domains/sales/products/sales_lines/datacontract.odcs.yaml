@@ -5,7 +5,7 @@ apiVersion: v3.2.0
 kind: DataContract
 id: sales.dp.sales_lines
 name: Sales lines
-version: 1.0.0
+version: 2.0.0
 status: active
 domain: sales
 description:
@@ -13,7 +13,8 @@ description:
   usage: Base for any sales analysis (per book, bookstore, payment method, day).
   limitations: >-
     Snapshot loaded once from the BillMaster dump; no automatic refresh.
-    Contains salesperson_pin, a personal id (to be masked, see open points).
+    The seller is identified by a pseudonym (seller_id); the personal id is
+    not published (v2.0.0: salesperson_pin replaced by seller_id).
 team:
   name: Sales team
   members:
@@ -143,13 +144,10 @@ schema:
           maxLength: 25
         required: true
         description: Name of the bookstore that issued the bill.
-      - name: salesperson_pin
-        physicalType: character varying(11)
-        logicalType: string
-        logicalTypeOptions:
-          maxLength: 11
+      - name: seller_id
+        physicalType: integer
+        logicalType: integer
         required: true
-        classification: restricted
         description: >-
-          Personal identification number (11 digits) of the salesperson.
-          Sensitive personal data.
+          Pseudonym of the seller who issued the bill. The link to the person
+          (personal id) stays inside the Sales domain.
