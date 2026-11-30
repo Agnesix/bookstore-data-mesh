@@ -1,0 +1,105 @@
+# Data product "Salespeople" described with the Open Data Product Specification
+# (ODPS) 4.2: https://opendataproducts.org/v4.2/
+# The data contract (ODCS) next to this file holds the schema and the tested rules.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+
+product:
+  details:
+    en:
+      name: "Salespeople"
+      productID: sellers.file.salespeople
+      description: "Employees of all bookstores (salespeople and directors) with HR attributes."
+      valueProposition: "Reference data about sellers, e.g. for the Sales data warehouse."
+      type: raw data
+      visibility: organisation
+      status: production
+      productVersion: 1.0.0
+      created: "2026-11-08"
+      updated: "2026-11-19"
+      categories: ["sellers"]
+      tags: ["employees", "sellers", "hr"]
+      useCases:
+        - useCase:
+            useCaseTitle: "Seller attributes"
+            useCaseDescription: "The Sales data warehouse reads it to describe sellers (age group, education, experience)."
+
+  contract:
+    default:
+      $ref: ./datacontract.odcs.yaml
+
+  dataAccess:
+    default:
+      name:
+        en: CSV file
+      description:
+        en: >-
+          File domains/sellers/data/salespeople.csv in the repository
+          (comma-separated, header row).
+      outputPortType: file
+      format: CSV
+      contract:
+        $ref: "#/product/contract/default"
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Update frequency
+        description:
+          en: "Exported from the management Excel file; updated by replacing the CSV file. Local demo: no availability guarantee."
+        dimensions:
+          - dimension: updateFrequency
+            objective: "on replacement of the file"
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Summary of the tested quality rules
+        description:
+          en: >-
+            Summary only. The executable rules are in the data contract
+            (product.contract) and are tested by the
+            contract_tests_source job.
+        dimensions:
+          - dimension: uniqueness
+            displaytitle:
+              en: "PIN is unique"
+            objective: 100
+            unit: percentage
+          - dimension: completeness
+            displaytitle:
+              en: "all columns except TerminationDate are always filled"
+            objective: 100
+            unit: percentage
+          - dimension: conformity
+            displaytitle:
+              en: "PIN has 11 digits; known education and position values"
+            objective: 100
+            unit: percentage
+          - dimension: consistency
+            displaytitle:
+              en: "termination never before employment; one current director per bookstore"
+            objective: 100
+            unit: percentage
+
+  license:
+    scope:
+      definition: Synthetic data created for an engineering thesis.
+      restrictions: "Internal use within the bookstore data mesh only. Contains personal data (PIN, date of birth): HR and authorised platform jobs only."
+      permanent: true
+      exclusive: false
+      rights: [Reproduction, Display, Adaptation]
+    governance:
+      ownership: "Sellers (HR) domain (HR team)."
+
+  dataHolder:
+    en:
+      legalName: Bookstore (fictional company, engineering thesis)
+      businessDomain: "Sellers (HR)"
+      contactName: "HR team"
+      email: hr-team@bookstore.example
+
+  # Data mesh concept not covered by ODPS (extension prefix x-)
+  x-alignment: source-aligned

@@ -1,0 +1,105 @@
+# Data product "Book sales (warehouse)" described with the Open Data Product Specification
+# (ODPS) 4.2: https://opendataproducts.org/v4.2/
+# The data contract (ODCS) next to this file holds the schema and the tested rules.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+
+product:
+  details:
+    en:
+      name: "Book sales (warehouse)"
+      productID: sales.warehouse.book_sales
+      description: "Every book sale with all attributes of date, time, book, authors, seller, bookstore and payment spelled out - one wide table from the Sales data warehouse."
+      valueProposition: "Self-service analysis of the full sales history without knowing the star schema; consumers aggregate it themselves."
+      type: analytic view
+      visibility: organisation
+      status: production
+      productVersion: 1.0.0
+      created: "2026-11-19"
+      updated: "2026-11-29"
+      categories: ["sales", "data warehouse"]
+      tags: ["sales", "warehouse", "sellers", "bookstores", "authors"]
+      useCases:
+        - useCase:
+            useCaseTitle: "Self-service analysis"
+            useCaseDescription: "Profit by province, top sellers and authors, sales on holidays (Superset, Evidence)."
+
+  contract:
+    default:
+      $ref: ./datacontract.odcs.yaml
+
+  dataAccess:
+    default:
+      name:
+        en: SQL
+      description:
+        en: >-
+          PostgreSQL view dp.book_sales in database "sales_dw" (localhost:5435),
+          read-only login analyst_ro (password from .env).
+      outputPortType: SQL
+      accessURL: postgresql://analyst_ro@localhost:5435/sales_dw
+      contract:
+        $ref: "#/product/contract/default"
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Update frequency
+        description:
+          en: "Rebuilt from the operational Sales database by the sales_dw_etl job. Local demo: no availability guarantee."
+        dimensions:
+          - dimension: updateFrequency
+            objective: "on each run of the sales_dw_etl job"
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Summary of the tested quality rules
+        description:
+          en: >-
+            Summary only. The executable rules are in the data contract
+            (product.contract) and are tested by the
+            contract_tests_source job.
+        dimensions:
+          - dimension: uniqueness
+            displaytitle:
+              en: "a book appears at most once on a bill"
+            objective: 100
+            unit: percentage
+          - dimension: completeness
+            displaytitle:
+              en: "all columns except holiday fields are always filled"
+            objective: 100
+            unit: percentage
+          - dimension: consistency
+            displaytitle:
+              en: "profit = revenue - purchase price; payment never before sale"
+            objective: 100
+            unit: percentage
+          - dimension: conformity
+            displaytitle:
+              en: "known price categories, education values and payment methods"
+            objective: 100
+            unit: percentage
+
+  license:
+    scope:
+      definition: Synthetic data created for an engineering thesis.
+      restrictions: "Internal use within the bookstore data mesh only. The seller's personal id (PIN) is not published; seller_id is a warehouse key."
+      permanent: true
+      exclusive: false
+      rights: [Reproduction, Display, Adaptation]
+    governance:
+      ownership: "Sales domain (Sales team)."
+
+  dataHolder:
+    en:
+      legalName: Bookstore (fictional company, engineering thesis)
+      businessDomain: "Sales"
+      contactName: "Sales team"
+      email: sales-team@bookstore.example
+
+  # Data mesh concept not covered by ODPS (extension prefix x-)
+  x-alignment: source-aligned

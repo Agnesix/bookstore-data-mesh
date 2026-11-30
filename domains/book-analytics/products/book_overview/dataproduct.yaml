@@ -1,0 +1,105 @@
+# Data product "Book overview" described with the Open Data Product Specification
+# (ODPS) 4.2: https://opendataproducts.org/v4.2/
+# The data contract (ODCS) next to this file holds the schema and the tested rules.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+
+product:
+  details:
+    en:
+      name: "Book overview"
+      productID: book-analytics.book_analytics.book_overview
+      description: "One row per book combining sales (Sales), stock (Inventory) and reader ratings (Reviews), joined by isbn."
+      valueProposition: "Questions across domains in one table, e.g. \"well rated but out of stock\"."
+      type: derived data
+      visibility: organisation
+      status: production
+      productVersion: 1.0.0
+      created: "2026-11-11"
+      updated: "2026-11-11"
+      categories: ["analytics"]
+      tags: ["books", "sales", "stock", "ratings", "cross-domain"]
+      useCases:
+        - useCase:
+            useCaseTitle: "Cross-domain dashboard"
+            useCaseDescription: "Superset dashboard \"Bookstore overview\" and the Evidence home page."
+
+  contract:
+    default:
+      $ref: ./datacontract.odcs.yaml
+
+  dataAccess:
+    default:
+      name:
+        en: SQL (DuckDB)
+      description:
+        en: >-
+          Table book_analytics.book_overview in the DuckDB file analytics.duckdb
+          (volume "analytics"); Superset connection "Analytics", Evidence source
+          book_analytics.
+      outputPortType: SQL
+      contract:
+        $ref: "#/product/contract/default"
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Update frequency
+        description:
+          en: "Built by the integration job from copies of the source data products. Local demo: no availability guarantee."
+        dimensions:
+          - dimension: updateFrequency
+            objective: "on each run of the integration job"
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Summary of the tested quality rules
+        description:
+          en: >-
+            Summary only. The executable rules are in the data contract
+            (product.contract) and are tested by the
+            contract_tests_consumer job.
+        dimensions:
+          - dimension: uniqueness
+            displaytitle:
+              en: "isbn is unique"
+            objective: 100
+            unit: percentage
+          - dimension: completeness
+            displaytitle:
+              en: "every book of the Sales catalogue is present"
+            objective: 100
+            unit: percentage
+          - dimension: consistency
+            displaytitle:
+              en: "average rating present exactly when there are reviews"
+            objective: 100
+            unit: percentage
+          - dimension: conformity
+            displaytitle:
+              en: "known stock status values"
+            objective: 100
+            unit: percentage
+
+  license:
+    scope:
+      definition: Synthetic data created for an engineering thesis.
+      restrictions: "Internal use within the bookstore data mesh only."
+      permanent: true
+      exclusive: false
+      rights: [Reproduction, Display, Adaptation]
+    governance:
+      ownership: "Book Analytics domain (Analytics team)."
+
+  dataHolder:
+    en:
+      legalName: Bookstore (fictional company, engineering thesis)
+      businessDomain: "Book Analytics"
+      contactName: "Analytics team"
+      email: analytics-team@bookstore.example
+
+  # Data mesh concept not covered by ODPS (extension prefix x-)
+  x-alignment: consumer-aligned
