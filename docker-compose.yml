@@ -337,45 +337,26 @@ services:
     networks: [ mesh-net ]
     environment:
       NEO4J_PASSWORD: ${NEO4J_PASSWORD}
-      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
     volumes:
       - ./domains:/domains:ro
-      - analytics:/data:ro
     depends_on:
       amundsen_search:
         condition: service_healthy
       amundsen_metadata:
         condition: service_healthy
-      sales_db:
-        condition: service_started
-      sales_dw:
-        condition: service_started
-        required: false
-      inventory_db:
-        condition: service_started
-      reviews_api:
-        condition: service_started
 
   contract_tests_source:
     image: datacontract/cli:${DATACONTRACT_VERSION}
     restart: "no"
-    command: ["ci", "--server", "docker",
-      "/domains/sales/products/books/datacontract.odcs.yaml",
-      "/domains/sales/products/sales_by_book/datacontract.odcs.yaml",
-      "/domains/sales/products/sales_lines/datacontract.odcs.yaml",
-      "/domains/sales/products/sales_monthly/datacontract.odcs.yaml",
-      "/domains/inventory/products/stock_levels/datacontract.odcs.yaml",
-      "/domains/sales/warehouse/products/book_sales/datacontract.odcs.yaml",
-      "/domains/sellers/products/salespeople/datacontract.odcs.yaml",
-      "/domains/sellers/products/bookstores/datacontract.odcs.yaml",
-      "/domains/reviews/products/reviews/datacontract.odcs.yaml",
-      "/domains/reviews/products/ratings/datacontract.odcs.yaml"]
+    command: ["source"]
     networks: [ mesh-net ]
+    entrypoint: ["python", "/job/run.py"]
     environment:
       DATACONTRACT_POSTGRES_USERNAME: analyst_ro
       DATACONTRACT_POSTGRES_PASSWORD: ${ANALYST_PASSWORD}
     volumes:
       - ./domains:/domains:ro
+      - ./platform/contracts:/job:ro
     depends_on:
       sales_db:
         condition: service_healthy
@@ -385,17 +366,43 @@ services:
         condition: service_healthy
       sales_dw_etl:
         condition: service_completed_successfully
+      contract_descriptions:
+        condition: service_completed_successfully
 
   contract_tests_consumer:
     image: datacontract/cli:${DATACONTRACT_VERSION}
     restart: "no"
-    command: [ "ci", "--server", "docker", "/domains/book-analytics/products/book_overview/datacontract.odcs.yaml"]
+    command: ["consumer"]
     networks: [ mesh-net ]
+    entrypoint: ["python", "/job/run.py"]
     volumes:
       - analytics:/data:ro
       - ./domains:/domains:ro
+      - ./platform/contracts:/job:ro
     depends_on:
       integration:
+        condition: service_completed_successfully
+      contract_descriptions:
+        condition: service_completed_successfully
+
+  contract_descriptions:
+    image: datacontract/cli:${DATACONTRACT_VERSION}
+    restart: "no"
+    command: [ "describe" ]
+    networks: [ mesh-net ]
+    entrypoint: [ "python", "/job/run.py" ]
+    volumes:
+      - ./domains:/domains:ro
+      - ./platform/contracts:/job:ro
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      sales_db:
+        condition: service_healthy
+      inventory_db:
+        condition: service_healthy
+      sales_dw_etl:
         condition: service_completed_successfully
 
 networks:

@@ -2,6 +2,10 @@
 -- Domain: SALES | Data products (schema "dp")
 -- ---------------------------------------------------------------------
 -- Schema "dp" is the public interface of the domain. Consumers only see what is defined here.
+-- Descriptions of the products and their columns are NOT written here. They live
+-- in the data contracts (domains/sales/products/*/datacontract.odcs.yaml);
+-- the contract_descriptions job copies them into the database (COMMENT ON),
+-- so there is only one source of descriptions.
 -- =====================================================================
 
 CREATE SCHEMA IF NOT EXISTS dp;
@@ -19,7 +23,6 @@ FROM public.book b
          LEFT JOIN public.authorship au ON au.fk_book = b.isbn
          LEFT JOIN public.author a      ON a.idauthor = au.fk_author
 GROUP BY b.isbn, b.title, b.genre;
-COMMENT ON VIEW dp.books IS 'Book catalogue: ISBN, title, genre and authors.';
 
 -- Sales lines: one row = one book on one bill
 CREATE VIEW dp.sales_lines AS
@@ -38,8 +41,6 @@ FROM public.booksale bs
          JOIN public.bill bi      ON bi.billnumber = bs.fk_bill
          JOIN public.book b       ON b.isbn = bs.fk_book
          JOIN public.bookstore st ON st.identificationnumber = bi.fk_bookstore;
-COMMENT ON VIEW dp.sales_lines IS 'Sales lines: book, bill, date, number of copies and revenue.';
-COMMENT ON COLUMN dp.sales_lines.revenue IS 'Line revenue = unit price x number of copies.';
 
 -- Total sales per book
 CREATE VIEW dp.sales_by_book AS
@@ -49,7 +50,6 @@ SELECT isbn, title, genre,
        count(DISTINCT bill_number) AS bills
 FROM dp.sales_lines
 GROUP BY isbn, title, genre;
-COMMENT ON VIEW dp.sales_by_book IS 'Total sales per book: copies, revenue and number of bills.';
 
 -- Monthly sales
 CREATE VIEW dp.sales_monthly AS
@@ -59,7 +59,6 @@ SELECT date_trunc('month', sale_date)::date AS month,
        count(DISTINCT bill_number)          AS bills
 FROM dp.sales_lines
 GROUP BY 1;
-COMMENT ON VIEW dp.sales_monthly IS 'Sales aggregated by month.';
 
 -- Descriptions of internal tables (shown in the catalogue as "internal")
 COMMENT ON TABLE public.book          IS 'Operational system: books.';

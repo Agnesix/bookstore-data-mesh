@@ -31,6 +31,32 @@ Data volume: 3000 books, 10 000 bills (54 671 sale lines), 701 employees in 100 
 7544 reviews of 2100 books. Stock levels and reviews are **synthetic** (generated so that all domains
 cover the same books).
 
+## Data products as code: contract + description
+
+Every data product has its own folder `domains/<domain>/products/<product>/` (the warehouse:
+`domains/sales/warehouse/products/`) with two files:
+
+- `datacontract.odcs.yaml` – the **data contract** ([Open Data Contract Standard](https://bitol-io.github.io/open-data-contract-standard)
+  v3.2.0, Bitol / LF AI & Data): where the product lives, owner, columns with types and
+  descriptions, personal data marked `classification: restricted`, and **quality rules** that are
+  tested automatically (keys, allowed values, consistency such as *revenue = price x copies*).
+- `dataproduct.yaml` – the **product description** ([Open Data Product Specification](https://opendataproducts.org/v4.2/)
+  4.2, Linux Foundation): purpose, value, type, status, version, access ports (SQL, REST, file),
+  update frequency, quality summary, licence; it points to the contract next to it.
+
+The platform reads these files – there is no list of products anywhere else:
+
+| Platform job | Reads | Does |
+|---|---|---|
+| `contract_descriptions` | contracts | writes the descriptions into the Postgres products (`COMMENT ON`, also shown by PostgREST) |
+| `contract_tests_source` | contracts + descriptions | validates all files against the official schemas, then tests the source-aligned products; **integration starts only if all pass** |
+| `integration` | contracts | copies every source product into `analytics.duckdb`, **without restricted columns** |
+| `contract_tests_consumer` | contracts | tests the consumer-aligned product after integration |
+| `catalog_loader` | contracts + descriptions | fills the Amundsen catalogue |
+
+So a new product = the view / endpoint / file + its two YAML files; tests, integration, catalogue and
+descriptions follow without changing the platform.
+
 ## Architecture
 
 ```mermaid
@@ -56,6 +82,7 @@ flowchart LR
         direction TB
         duck[("integration<br/>DuckDB analytics.duckdb")]
         cat["Amundsen<br/>data catalogue"]
+        tests["contract tests + validation<br/>(quality gate)"]
         roles["shared roles<br/>analyst_ro, web_anon"]
     end
 
@@ -65,8 +92,8 @@ flowchart LR
         superset["Superset<br/>self-service exploration"]
     end
 
-    contracts["Data contracts<br/>(stage 2)"]:::future
-    auth["JWT authorization<br/>(stage 2)"]:::future
+    contracts["Data contracts (ODCS)<br/>product descriptions (ODPS)"]
+    auth["JWT authorization<br/>(planned)"]:::future
 
     sales --> sales_api
     inv --> inv_api
@@ -90,25 +117,32 @@ flowchart LR
     inv --> superset
     dw --> superset
 
-    domains -. "catalog.yml" .-> cat
-
-    contracts -.-> domains
+    domains --- contracts
+    contracts --> tests
+    tests -- "gate" --> duck
+    contracts --> duck
+    contracts --> cat
     auth -.-> interfaces
 
     classDef future stroke-dasharray: 5 5
 ```
 
-Dashed elements are planned for stage 2.
+Dashed elements are planned (not built yet).
 
 ### Platform components (`platform/`)
 
 - **Shared database roles** (`postgres/99_roles.sh`) – the same in every Postgres domain:
   `analyst_ro` (login, read-only access to `dp`), `web_anon` and `authenticator` (for PostgREST).
-- **Integration** (`integration/`) – a one-off DuckDB job that builds `analytics.duckdb`.
-  The platform only **copies published products 1:1** (no business logic); joined products are
-  owned by a domain (`domains/*/duckdb/*.sql`) and executed by the job afterwards.
-- **Catalogue** (`catalog/`) – Amundsen + a loader that reads `catalog.yml` from every domain.
-  Adding a domain to the catalogue means adding one YAML file, without changing the platform.
+- **Contracts** (`contracts/`) – one script (`run.py`) run in the datacontract-cli image by three
+  jobs: `describe` (descriptions into Postgres), `source` (validation + tests before integration),
+  `consumer` (tests after integration). The official ODCS and ODPS JSON schemas are stored in
+  `contracts/schemas/`, so validation works offline.
+- **Integration** (`integration/`) – a one-off DuckDB job that builds `analytics.duckdb` from the
+  contracts. The platform only **copies published products 1:1, minus restricted columns** (no
+  business logic); joined products are owned by a domain (`domains/*/duckdb/*.sql`) and executed
+  by the job afterwards.
+- **Catalogue** (`catalog/`) – Amundsen + a loader that builds the catalogue from the contracts and
+  product descriptions (it does not connect to the domains; the contract tests check them).
 - **Evidence** (`evidence/`) – a "business card" page for each domain; Sales, Inventory and
   the warehouse are read directly from the domain, so a failure of one domain affects only its page.
 - **Superset** (`superset/`) – SQL Lab and charts for self-service; the dashboard is stored as YAML
@@ -118,14 +152,16 @@ Dashed elements are planned for stage 2.
 
 ```
 domains/
-  sales/              init/ (operational DB + dp views), catalog.yml
-    warehouse/        init/ (star schema), etl/, reference/ (CSV), catalog.yml
-  inventory/          init/, catalog.yml
-  reviews/            init/ (Mongo seed), service/ (FastAPI), catalog.yml
-  sellers/            data/ (CSV), catalog.yml
-  book-analytics/     duckdb/ (product SQL), catalog.yml
+  sales/              init/ (operational DB + dp views), products/
+    warehouse/        init/ (star schema), etl/, reference/ (CSV), products/
+  inventory/          init/, products/
+  reviews/            init/ (Mongo seed), service/ (FastAPI), products/
+  sellers/            data/ (CSV), products/
+  book-analytics/     duckdb/ (product SQL), products/
+  */products/<name>/  datacontract.odcs.yaml (ODCS) + dataproduct.yaml (ODPS)
 platform/
   postgres/           shared roles
+  contracts/          validation, tests and descriptions from the contracts (+ official schemas)
   integration/        DuckDB job
   catalog/            Amundsen loader
   evidence/           dashboards as code
@@ -149,7 +185,8 @@ Requirements: Docker Desktop (with Docker Compose v2) and about **4 GB of memory
    docker compose up -d --build
    ```
 3. Check the state – long-running services should be `running` / `healthy`; one-off jobs
-   (`sales_dw_etl`, `integration`, `superset_init`, `catalog_loader`) should end with `exited (0)`:
+   (`sales_dw_etl`, `contract_descriptions`, `contract_tests_source`, `integration`,
+   `contract_tests_consumer`, `superset_init`, `catalog_loader`) should end with `exited (0)`:
    ```powershell
    docker compose ps -a
    ```
@@ -158,8 +195,9 @@ Useful commands:
 
 | What | Command |
 |---|---|
-| Rebuild `analytics.duckdb` (with logs) | `docker compose up --build integration` |
-| Reload the Sales warehouse | `docker compose up sales_dw_etl` |
+| Test the contracts, then rebuild `analytics.duckdb` (with logs) | `docker compose up --build integration` |
+| Test the consumer product | `docker compose up contract_tests_consumer` |
+| Reload the Sales warehouse (then its descriptions) | `docker compose up sales_dw_etl contract_descriptions` |
 | Refresh the catalogue | `docker compose up catalog_loader` |
 | Reload Evidence data | `docker compose restart evidence` |
 | Start from scratch (deletes all data volumes) | `docker compose down -v; docker compose up -d --build` |
@@ -200,6 +238,7 @@ All versions are pinned (`.env`, `requirements.txt`, `package.json`).
 | FastAPI (Python 3.12) | 0.115.6 | Reviews API |
 | PostgREST | 14.1 | REST for Postgres domains without code |
 | DuckDB | 1.4.4 | integration engine |
+| datacontract-cli | 1.2.11 | data contract tests (ODCS v3.2.0; product descriptions: ODPS 4.2) |
 | Evidence | 40.1.8 | dashboards as code |
 | Apache Superset | 6.1.0 | self-service BI |
 | Amundsen | metadata 3.13.0, search 4.2.0, frontend 4.3.0 (neo4j 3.5.26, Elasticsearch 8.0.0) | data catalogue |
@@ -215,18 +254,20 @@ This is a skeleton meant to explain the idea, not a production system.
 - **Simple security** – one read-only role for all consumers, one Superset admin, REST APIs without
   authentication, MongoDB without a password (reachable only from this computer). Passwords live in
   a local `.env` file.
-- **No data contracts yet** – interfaces are stable by convention (`dp` schema, naming), but schema,
-  freshness and quality are not checked automatically. The Sales product `sales_lines` still
-  exposes the seller's PIN.
+- **Personal data at the source** – the seller's PIN is kept out of the analytics layer (contract
+  classification), but the Sales product `sales_lines` still exposes it to SQL / REST consumers.
+- **One central quality gate** – a failed contract of any domain stops the integration of all
+  domains (the last good `analytics.duckdb` stays); a real mesh would gate each domain separately.
+- **Contracts are not versioned yet** – a breaking change has no `v2` side by side.
 - **Amundsen is archived** – the last released versions are used (pinned by digest). It has no
   native "domain" or "data product" concepts; they are shown with tags, badges and owners.
 - **Evidence runs as a development server** (not a static production build).
 - **Single machine** – all domains run in one Docker Compose project; in a real data mesh
   each domain would deploy its systems independently.
 
-## Next steps (stage 2)
+## Next steps
 
-- Data contracts per product: schema, types, freshness and quality tests, versioning (`_v2`).
+- Contract versioning (breaking-change check with `datacontract breaking`, products `_v2`).
 - Authorization with JWT in PostgREST, separate roles per consumer, Superset users per domain.
 - Masking or replacing personal data (seller PIN) – an example of federated governance.
 - Incremental warehouse refresh with history of changes (SCD type 2).
