@@ -11,6 +11,10 @@
 --
 -- Views are recreated on every run; read access for analyst_ro / web_anon
 -- comes from ALTER DEFAULT PRIVILEGES in platform/postgres/99_roles.sh.
+-- Descriptions of the products and their columns are NOT written here. They live
+-- in the data contracts (domains/sales/warehouse/products/*/datacontract.odcs.yaml);
+-- the contract_descriptions job copies them into the database (COMMENT ON) after every ETL run,
+-- so there is only one source of descriptions.
 -- =====================================================================
 
 -- Former aggregate products (removed Nov 2026) are dropped first: they
@@ -73,11 +77,3 @@ JOIN dw.dim_junk j         ON j.junk_key = f.junk_key
 LEFT JOIN book_authors ba     ON ba.book_key = f.book_key
 LEFT JOIN dw.dim_seller s     ON s.seller_key = f.seller_key
 LEFT JOIN dw.dim_bookstore st ON st.bookstore_key = s.bookstore_key;
-COMMENT ON VIEW dp.book_sales IS 'Every book sale (bill line) with date, time, book, seller, bookstore and payment attributes. Full history of the Sales domain.';
-COMMENT ON COLUMN dp.book_sales.price_category IS 'occasion (< 20), cheap (< 50), typical (< 90), expensive (< 150), absurd (>= 150).';
-COMMENT ON COLUMN dp.book_sales.revenue IS 'Paid by the customer: unit price x copies.';
-COMMENT ON COLUMN dp.book_sales.purchase_price IS 'Paid to the publisher: revenue / 1.07.';
-COMMENT ON COLUMN dp.book_sales.profit IS 'Bookstore margin (7%): revenue - purchase_price.';
-COMMENT ON COLUMN dp.book_sales.before_holiday_day IS 'Filled on the day before a holiday, e.g. "tomorrow is Christmas".';
-COMMENT ON COLUMN dp.book_sales.seller_id IS 'Warehouse identifier of the seller (the personal identification number is not published).';
-COMMENT ON COLUMN dp.book_sales.authors IS 'Authors of the book, separated by commas (a co-written book lists all co-authors).';
