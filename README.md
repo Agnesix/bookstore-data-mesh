@@ -49,10 +49,16 @@ The platform reads these files – there is no list of products anywhere else:
 | Platform job | Reads | Does |
 |---|---|---|
 | `contract_descriptions` | contracts | writes the descriptions into the Postgres products (`COMMENT ON`, also shown by PostgREST) |
-| `contract_tests_source` | contracts + descriptions | validates all files against the official schemas, then tests the source-aligned products; **integration starts only if all pass** |
+| `contract_tests_source` | contracts + descriptions | validates all files against the official schemas and the platform's **governance rule** (personal data only in products with limited visibility), then tests the source-aligned products; **integration starts only if all pass** |
 | `integration` | contracts | copies every source product into `analytics.duckdb`, **without restricted columns** |
 | `contract_tests_consumer` | contracts | tests the consumer-aligned product after integration |
 | `catalog_loader` | contracts + descriptions | fills the Amundsen catalogue |
+
+**Federated governance example – personal data.** A column classified `restricted` may only appear in a
+product whose visibility is limited (`private` / `invitation`). The HR file `salespeople` (PIN, date of
+birth) is shared by invitation with the Sales warehouse only; the Sales product `sales_lines` publishes
+a pseudonym `seller_id` instead of the seller's PIN (contract v2.0.0) – the mapping table stays inside
+the Sales domain, and the pseudonyms are numbered in a hashed order so they do not reveal age.
 
 So a new product = the view / endpoint / file + its two YAML files; tests, integration, catalogue and
 descriptions follow without changing the platform.
@@ -254,8 +260,6 @@ This is a skeleton meant to explain the idea, not a production system.
 - **Simple security** – one read-only role for all consumers, one Superset admin, REST APIs without
   authentication, MongoDB without a password (reachable only from this computer). Passwords live in
   a local `.env` file.
-- **Personal data at the source** – the seller's PIN is kept out of the analytics layer (contract
-  classification), but the Sales product `sales_lines` still exposes it to SQL / REST consumers.
 - **One central quality gate** – a failed contract of any domain stops the integration of all
   domains (the last good `analytics.duckdb` stays); a real mesh would gate each domain separately.
 - **Contracts are not versioned yet** – a breaking change has no `v2` side by side.
@@ -269,5 +273,4 @@ This is a skeleton meant to explain the idea, not a production system.
 
 - Contract versioning (breaking-change check with `datacontract breaking`, products `_v2`).
 - Authorization with JWT in PostgREST, separate roles per consumer, Superset users per domain.
-- Masking or replacing personal data (seller PIN) – an example of federated governance.
 - Incremental warehouse refresh with history of changes (SCD type 2).

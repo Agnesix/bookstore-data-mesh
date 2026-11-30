@@ -12,11 +12,11 @@ product:
       description: "Employees of all bookstores (salespeople and directors) with HR attributes."
       valueProposition: "Reference data about sellers, e.g. for the Sales data warehouse."
       type: raw data
-      visibility: organisation
+      visibility: invitation
       status: production
       productVersion: 1.0.0
       created: "2026-11-08"
-      updated: "2026-11-19"
+      updated: "2026-11-30"
       categories: ["sellers"]
       tags: ["employees", "sellers", "hr"]
       useCases:
@@ -87,7 +87,7 @@ product:
   license:
     scope:
       definition: Synthetic data created for an engineering thesis.
-      restrictions: "Internal use within the bookstore data mesh only. Contains personal data (PIN, date of birth): HR and authorised platform jobs only."
+      restrictions: "Internal use within the bookstore data mesh only. Contains personal data (PIN, date of birth): shared by invitation with the Sales data warehouse (ETL) only."
       permanent: true
       exclusive: false
       rights: [Reproduction, Display, Adaptation]
