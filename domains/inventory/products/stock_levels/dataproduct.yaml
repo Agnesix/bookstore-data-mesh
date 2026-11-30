@@ -1,0 +1,119 @@
+# Data product "Stock levels" described with the Open Data Product Specification
+# (ODPS) 4.2: https://opendataproducts.org/v4.2/
+# The data contract (ODCS) next to this file holds the schema and the tested rules.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+
+product:
+  details:
+    en:
+      name: "Stock levels"
+      productID: inventory.dp.stock_levels
+      description: "Current number of copies in stock of every book, with a simple status."
+      valueProposition: "Availability of every title at a glance."
+      type: dataset
+      visibility: organisation
+      status: production
+      productVersion: 1.0.0
+      created: "2026-11-08"
+      updated: "2026-11-19"
+      categories: ["inventory"]
+      tags: ["stock", "availability", "isbn"]
+      useCases:
+        - useCase:
+            useCaseTitle: "Availability check"
+            useCaseDescription: "Find titles that are low or out of stock."
+
+  contract:
+    default:
+      $ref: ./datacontract.odcs.yaml
+
+  dataAccess:
+    default:
+      name:
+        en: SQL
+      description:
+        en: >-
+          PostgreSQL view dp.stock_levels in database "inventory" (localhost:5434),
+          read-only login analyst_ro (password from .env).
+      outputPortType: SQL
+      accessURL: postgresql://analyst_ro@localhost:5434/inventory
+      contract:
+        $ref: "#/product/contract/default"
+    rest:
+      name:
+        en: REST API
+      description:
+        en: PostgREST API over schema dp, anonymous read-only access.
+      outputPortType: API
+      format: JSON
+      authenticationMethod: none
+      specification: OAS
+      specsURL: http://localhost:3002/
+      accessURL: http://localhost:3002/stock_levels
+      contract:
+        $ref: "#/product/contract/default"
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Update frequency
+        description:
+          en: "Snapshot loaded when the database volume is created; no automatic refresh. Local demo: no availability guarantee."
+        dimensions:
+          - dimension: updateFrequency
+            objective: "never"
+            unit: never
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Summary of the tested quality rules
+        description:
+          en: >-
+            Summary only. The executable rules are in the data contract
+            (product.contract) and are tested by the
+            contract_tests_source job.
+        dimensions:
+          - dimension: uniqueness
+            displaytitle:
+              en: "isbn is unique"
+            objective: 100
+            unit: percentage
+          - dimension: completeness
+            displaytitle:
+              en: "all columns are always filled"
+            objective: 100
+            unit: percentage
+          - dimension: consistency
+            displaytitle:
+              en: "status matches the quantity (0 / 1-4 / 5+)"
+            objective: 100
+            unit: percentage
+          - dimension: conformity
+            displaytitle:
+              en: "stock is never negative"
+            objective: 100
+            unit: percentage
+
+  license:
+    scope:
+      definition: Synthetic data created for an engineering thesis.
+      restrictions: "Internal use within the bookstore data mesh only."
+      permanent: true
+      exclusive: false
+      rights: [Reproduction, Display, Adaptation]
+    governance:
+      ownership: "Inventory domain (Inventory team)."
+
+  dataHolder:
+    en:
+      legalName: Bookstore (fictional company, engineering thesis)
+      businessDomain: "Inventory"
+      contactName: "Inventory team"
+      email: inventory-team@bookstore.example
+
+  # Data mesh concept not covered by ODPS (extension prefix x-)
+  x-alignment: source-aligned

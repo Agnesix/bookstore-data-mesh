@@ -1,0 +1,114 @@
+# Data product "Books" described with the Open Data Product Specification
+# (ODPS) 4.2: https://opendataproducts.org/v4.2/
+# The data contract (ODCS) next to this file holds the schema and the tested rules.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+
+product:
+  details:
+    en:
+      name: "Books"
+      productID: sales.dp.books
+      description: "Book catalogue of the bookstore with the shared book id (isbn) that every other domain uses."
+      valueProposition: "One trusted list of books and one book id for the whole company."
+      type: dataset
+      visibility: organisation
+      status: production
+      productVersion: 1.0.0
+      created: "2026-11-08"
+      updated: "2026-11-18"
+      categories: ["sales", "catalogue"]
+      tags: ["books", "isbn", "authors"]
+      useCases:
+        - useCase:
+            useCaseTitle: "Join data of other domains by book"
+            useCaseDescription: "Inventory, Reviews and Book Analytics identify books by isbn; this product gives title, genre and authors."
+
+  contract:
+    default:
+      $ref: ./datacontract.odcs.yaml
+
+  dataAccess:
+    default:
+      name:
+        en: SQL
+      description:
+        en: >-
+          PostgreSQL view dp.books in database "sales" (localhost:5433),
+          read-only login analyst_ro (password from .env).
+      outputPortType: SQL
+      accessURL: postgresql://analyst_ro@localhost:5433/sales
+      contract:
+        $ref: "#/product/contract/default"
+    rest:
+      name:
+        en: REST API
+      description:
+        en: PostgREST API over schema dp, anonymous read-only access.
+      outputPortType: API
+      format: JSON
+      authenticationMethod: none
+      specification: OAS
+      specsURL: http://localhost:3001/
+      accessURL: http://localhost:3001/books
+      contract:
+        $ref: "#/product/contract/default"
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Update frequency
+        description:
+          en: "Snapshot loaded when the database volume is created; no automatic refresh. Local demo: no availability guarantee."
+        dimensions:
+          - dimension: updateFrequency
+            objective: "never"
+            unit: never
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Summary of the tested quality rules
+        description:
+          en: >-
+            Summary only. The executable rules are in the data contract
+            (product.contract) and are tested by the
+            contract_tests_source job.
+        dimensions:
+          - dimension: uniqueness
+            displaytitle:
+              en: "isbn is unique"
+            objective: 100
+            unit: percentage
+          - dimension: completeness
+            displaytitle:
+              en: "isbn, title and genre are always filled"
+            objective: 100
+            unit: percentage
+          - dimension: conformity
+            displaytitle:
+              en: "genre is one of 12 known genres"
+            objective: 100
+            unit: percentage
+
+  license:
+    scope:
+      definition: Synthetic data created for an engineering thesis.
+      restrictions: "Internal use within the bookstore data mesh only."
+      permanent: true
+      exclusive: false
+      rights: [Reproduction, Display, Adaptation]
+    governance:
+      ownership: "Sales domain (Sales team)."
+
+  dataHolder:
+    en:
+      legalName: Bookstore (fictional company, engineering thesis)
+      businessDomain: "Sales"
+      contactName: "Sales team"
+      email: sales-team@bookstore.example
+
+  # Data mesh concept not covered by ODPS (extension prefix x-)
+  x-alignment: source-aligned

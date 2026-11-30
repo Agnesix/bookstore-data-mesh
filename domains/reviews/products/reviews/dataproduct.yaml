@@ -1,0 +1,103 @@
+# Data product "Reviews" described with the Open Data Product Specification
+# (ODPS) 4.2: https://opendataproducts.org/v4.2/
+# The data contract (ODCS) next to this file holds the schema and the tested rules.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+
+product:
+  details:
+    en:
+      name: "Reviews"
+      productID: reviews.api.reviews
+      description: "Reader reviews of books, one record per review, with replies nested inside."
+      valueProposition: "What readers think about each book, filterable by book and rating."
+      type: dataset
+      visibility: organisation
+      status: production
+      productVersion: 1.0.0
+      created: "2026-11-08"
+      updated: "2026-11-19"
+      categories: ["reviews"]
+      tags: ["reviews", "ratings", "readers"]
+      useCases:
+        - useCase:
+            useCaseTitle: "Reader feedback"
+            useCaseDescription: "Read reviews of a book (?isbn=...) or only good ones (?min_rating=...)."
+
+  contract:
+    default:
+      $ref: ./datacontract.odcs.yaml
+
+  dataAccess:
+    default:
+      name:
+        en: REST API
+      description:
+        en: FastAPI service reviews_api, anonymous read-only access.
+      outputPortType: API
+      format: JSON
+      authenticationMethod: none
+      specification: OAS
+      specsURL: http://localhost:8000/openapi.json
+      documentationURL: http://localhost:8000/docs
+      accessURL: http://localhost:8000/reviews
+      contract:
+        $ref: "#/product/contract/default"
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Update frequency
+        description:
+          en: "Served live from MongoDB by the reviews_api service (synthetic reviews seeded once). Local demo: no availability guarantee."
+        dimensions:
+          - dimension: updateFrequency
+            objective: "live"
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Summary of the tested quality rules
+        description:
+          en: >-
+            Summary only. The executable rules are in the data contract
+            (product.contract) and are tested by the
+            contract_tests_source job.
+        dimensions:
+          - dimension: uniqueness
+            displaytitle:
+              en: "review_id is unique"
+            objective: 100
+            unit: percentage
+          - dimension: completeness
+            displaytitle:
+              en: "all fields are always present"
+            objective: 100
+            unit: percentage
+          - dimension: conformity
+            displaytitle:
+              en: "rating is between 1 and 5"
+            objective: 100
+            unit: percentage
+
+  license:
+    scope:
+      definition: Synthetic data created for an engineering thesis.
+      restrictions: "Internal use within the bookstore data mesh only."
+      permanent: true
+      exclusive: false
+      rights: [Reproduction, Display, Adaptation]
+    governance:
+      ownership: "Reviews domain (Reviews team)."
+
+  dataHolder:
+    en:
+      legalName: Bookstore (fictional company, engineering thesis)
+      businessDomain: "Reviews"
+      contactName: "Reviews team"
+      email: reviews-team@bookstore.example
+
+  # Data mesh concept not covered by ODPS (extension prefix x-)
+  x-alignment: source-aligned

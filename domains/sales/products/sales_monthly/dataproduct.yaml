@@ -1,0 +1,114 @@
+# Data product "Sales monthly" described with the Open Data Product Specification
+# (ODPS) 4.2: https://opendataproducts.org/v4.2/
+# The data contract (ODCS) next to this file holds the schema and the tested rules.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+
+product:
+  details:
+    en:
+      name: "Sales monthly"
+      productID: sales.dp.sales_monthly
+      description: "Sales of the whole bookstore chain aggregated by month."
+      valueProposition: "Sales trend over time without processing every bill."
+      type: derived data
+      visibility: organisation
+      status: production
+      productVersion: 1.0.0
+      created: "2026-11-08"
+      updated: "2026-11-18"
+      categories: ["sales"]
+      tags: ["sales", "trend", "monthly"]
+      useCases:
+        - useCase:
+            useCaseTitle: "Sales trend"
+            useCaseDescription: "Copies, revenue and bills per month (Superset dashboard, Evidence)."
+
+  contract:
+    default:
+      $ref: ./datacontract.odcs.yaml
+
+  dataAccess:
+    default:
+      name:
+        en: SQL
+      description:
+        en: >-
+          PostgreSQL view dp.sales_monthly in database "sales" (localhost:5433),
+          read-only login analyst_ro (password from .env).
+      outputPortType: SQL
+      accessURL: postgresql://analyst_ro@localhost:5433/sales
+      contract:
+        $ref: "#/product/contract/default"
+    rest:
+      name:
+        en: REST API
+      description:
+        en: PostgREST API over schema dp, anonymous read-only access.
+      outputPortType: API
+      format: JSON
+      authenticationMethod: none
+      specification: OAS
+      specsURL: http://localhost:3001/
+      accessURL: http://localhost:3001/sales_monthly
+      contract:
+        $ref: "#/product/contract/default"
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Update frequency
+        description:
+          en: "Snapshot loaded when the database volume is created; no automatic refresh. Local demo: no availability guarantee."
+        dimensions:
+          - dimension: updateFrequency
+            objective: "never"
+            unit: never
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Summary of the tested quality rules
+        description:
+          en: >-
+            Summary only. The executable rules are in the data contract
+            (product.contract) and are tested by the
+            contract_tests_source job.
+        dimensions:
+          - dimension: uniqueness
+            displaytitle:
+              en: "one row per month"
+            objective: 100
+            unit: percentage
+          - dimension: completeness
+            displaytitle:
+              en: "all columns are always filled"
+            objective: 100
+            unit: percentage
+          - dimension: conformity
+            displaytitle:
+              en: "month is the first day of the month"
+            objective: 100
+            unit: percentage
+
+  license:
+    scope:
+      definition: Synthetic data created for an engineering thesis.
+      restrictions: "Internal use within the bookstore data mesh only."
+      permanent: true
+      exclusive: false
+      rights: [Reproduction, Display, Adaptation]
+    governance:
+      ownership: "Sales domain (Sales team)."
+
+  dataHolder:
+    en:
+      legalName: Bookstore (fictional company, engineering thesis)
+      businessDomain: "Sales"
+      contactName: "Sales team"
+      email: sales-team@bookstore.example
+
+  # Data mesh concept not covered by ODPS (extension prefix x-)
+  x-alignment: source-aligned
