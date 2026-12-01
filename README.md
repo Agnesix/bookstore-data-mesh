@@ -61,7 +61,8 @@ a pseudonym `seller_id` instead of the seller's PIN (contract v2.0.0) – the ma
 the Sales domain, and the pseudonyms are numbered in a hashed order so they do not reveal age.
 
 So a new product = the view / endpoint / file + its two YAML files; tests, integration, catalogue and
-descriptions follow without changing the platform.
+descriptions follow without changing the platform. Step-by-step guide with a filled-in example:
+[`templates/data-product/`](templates/data-product/README.md).
 
 ## Architecture
 
@@ -174,6 +175,8 @@ platform/
   catalog/            Amundsen loader
   evidence/           dashboards as code
   superset/           Superset image, init script, dashboard export
+templates/
+  data-product/       template + guide for adding a data product
 docker-compose.yml
 .env.example
 ```
