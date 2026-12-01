@@ -177,7 +177,7 @@ services:
     restart: unless-stopped
     networks: [ mesh-net ]
     working_dir: /app
-    command: ["sh", "-c", "npm install --no-audit --no-fund && i=0; until [ -f sources/book_analytics/db/analytics.duckdb ] || [ $$i -ge 36 ]; do echo 'Waiting for analytics.duckdb ...'; sleep 5; i=$$((i+1)); done; for s in sources/*/; do npx evidence sources --sources $$(basename $$s) || true; done; npm run dev -- --host 0.0.0.0 --port 3000"]
+    command: ["sh", "-c", "npm install --no-audit --no-fund && i=0; until [ -f analytics/analytics.duckdb ] || [ $$i -ge 36 ]; do echo 'Waiting for analytics.duckdb ...'; sleep 5; i=$$((i+1)); done; for s in sources/*/; do npx evidence sources --sources $$(basename $$s) || true; done; npm run dev -- --host 0.0.0.0 --port 3000"]
     environment:
       CHOKIDAR_USEPOLLING: "true"
       EVIDENCE_SOURCE__sales__password: ${ANALYST_PASSWORD}
@@ -186,9 +186,7 @@ services:
     volumes:
       - ./platform/evidence:/app
       - evidence_node_modules:/app/node_modules
-      - analytics:/app/sources/book_analytics/db:ro
-      - analytics:/app/sources/reviews/db:ro
-      - analytics:/app/sources/mesh/db:ro
+      - analytics:/app/analytics:ro
     ports: ["3000:3000"]
 
   superset_db:

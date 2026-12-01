@@ -1,4 +1,4 @@
 name: reviews
 type: duckdb
 options:
-  filename: db/analytics.duckdb
+  filename: ../../analytics/analytics.duckdb
