@@ -11,7 +11,7 @@ so the domain stores it in a document database.
 | **Owner** | Reviews team |
 | **System** | Reviews microservice `reviews_api` with database `reviews_db` |
 | **Technology** | MongoDB + FastAPI |
-| **Data products** | `/reviews`, `/ratings` |
+| **Data products** | <Value data={domain_products_list} column=products/> |
 | **Interfaces** | REST – [localhost:8000/docs](http://localhost:8000/docs) |
 | **Uses data of** | – (this page adds book titles from Sales `dp.books`) |
 
@@ -70,3 +70,32 @@ limit 10
 ```
 
 <DataTable data={worst_rated} title="Top 10 worst rated"/>
+
+## Data products of this domain
+
+_This list is built automatically from the product folders of the domain (data contract +
+product description) – see the page [Data products](/data-products) for all domains._
+
+```sql domain_products
+select case split_part(product_id, '.', 2)
+            when 'api'       then '/' || split_part(product_id, '.', 3)
+            when 'warehouse' then 'dp.' || split_part(product_id, '.', 3)
+            else split_part(product_id, '.', 2) || '.' || split_part(product_id, '.', 3)
+       end as product,
+       name, version, description
+from mesh.data_products
+where domain = 'reviews'
+order by product
+```
+
+```sql domain_products_list
+select string_agg(product, ', ' order by product) as products
+from ${domain_products}
+```
+
+<DataTable data={domain_products} rows=all>
+    <Column id=product title="Product"/>
+    <Column id=name/>
+    <Column id=version/>
+    <Column id=description wrap=true/>
+</DataTable>
