@@ -1,0 +1,109 @@
+# TEMPLATE of a data contract - copy the whole folder to
+#   domains/<domain>/products/<product>/
+# and change every line marked "# CHANGE". The example values describe a
+# product "low_stock" of the Inventory domain (see README.md in this folder).
+#
+# Standard: Open Data Contract Standard (ODCS) v3.2.0
+# https://bitol-io.github.io/open-data-contract-standard
+apiVersion: v3.2.0
+kind: DataContract
+id: inventory.dp.low_stock           # CHANGE: <domain>.<label>.<product>; label = dp (Postgres), file, api
+name: Low stock                      # CHANGE
+version: 1.0.0                       # raise the MAJOR number (2.0.0) when you remove or rename a column
+status: active
+domain: inventory                    # CHANGE: folder name of the domain
+description:
+  purpose: Books that are running out or are out of stock.   # CHANGE: why the product exists
+  usage: Re-ordering list for the Inventory team.            # CHANGE: how to use it
+  limitations: >-                                            # CHANGE: what it does NOT do
+    Same snapshot as stock_levels; no automatic refresh.
+team:
+  name: Inventory team                                       # CHANGE
+  members:
+    - username: inventory-team@bookstore.example             # CHANGE: owner
+      role: owner
+
+# Where the product lives. Keep the two server names "docker" and "local":
+# the platform jobs always use "docker".
+servers:
+  - server: docker
+    type: postgres                    # CHANGE if the product is not a Postgres view, see below
+    environment: docker
+    description: Inside the compose network (used by platform jobs and contract tests).
+    host: inventory_db                # CHANGE: compose service of the domain database
+    port: 5432
+    database: inventory               # CHANGE
+    schema: dp
+    roles: &roles
+      - role: analyst_ro
+        access: read
+        description: Read-only login for analytics tools (DuckDB, Superset, Evidence).
+      - role: web_anon
+        access: read
+        description: Anonymous REST access through PostgREST (inventory_api).   # CHANGE
+  - server: local
+    type: postgres
+    environment: local
+    description: From the host computer (port published by docker compose).
+    host: localhost
+    port: 5434                        # CHANGE: 5433 sales, 5434 inventory, 5435 sales_dw
+    database: inventory               # CHANGE
+    schema: dp
+    roles: *roles
+# Other kinds of products (replace both servers):
+#   CSV file  : type: local,  path: /domains/<domain>/data/<file>.csv (docker)
+#                             path: domains/<domain>/data/<file>.csv  (local), format: csv
+#   REST API  : type: api,    location: http://<service>:<port>/<path> (docker)
+#                             location: http://localhost:<port>/<path> (local)
+#   DuckDB    : type: duckdb, database: /data/analytics.duckdb, schema: <schema>
+#               (only for consumer-aligned products built by domain SQL in DuckDB)
+
+schema:
+  - name: low_stock                   # CHANGE: name of the view / table / endpoint
+    physicalName: low_stock           # CHANGE
+    physicalType: view
+    logicalType: object
+    description: Books with stock status low or out_of_stock.   # CHANGE
+    dataGranularityDescription: One row = one book that needs re-ordering.   # CHANGE
+    # Rules for the whole product, tested before integration
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+      - type: sql                     # CHANGE / remove: any SQL that counts the bad rows
+        description: Only books with fewer than 5 copies are listed.
+        query: SELECT count(*) FROM dp.low_stock WHERE quantity_in_stock >= 5
+        mustBe: 0
+        dimension: consistency
+    # One entry per column. Tip: generate this part with
+    #   datacontract import postgres --source <host> --database <db> --schema dp --table <view>
+    # (see README.md) and then add descriptions and rules.
+    properties:
+      - name: isbn
+        physicalType: character varying(17)
+        logicalType: string
+        primaryKey: true
+        required: true
+        unique: true
+        description: Book id (same in every domain).
+      - name: quantity_in_stock
+        physicalType: integer
+        logicalType: integer
+        required: true
+        description: Copies currently in stock.
+      - name: stock_status
+        physicalType: text
+        logicalType: string
+        required: true
+        description: low = 1-4 copies, out_of_stock = 0 copies.
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [low, out_of_stock]
+            mustBe: 0
+            dimension: conformity
+      # Personal data? Add "classification: restricted" to the column - then the
+      # product must have visibility "private" or "invitation" in dataproduct.yaml,
+      # and the integration job will not copy that column.

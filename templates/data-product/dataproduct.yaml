@@ -1,0 +1,114 @@
+# TEMPLATE of a product description - lives next to datacontract.odcs.yaml in
+#   domains/<domain>/products/<product>/
+# Change every line marked "# CHANGE" (example: Inventory product "low_stock").
+#
+# Open Data Product Specification (ODPS) 4.2: https://opendataproducts.org/v4.2/
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+
+product:
+  details:
+    en:
+      name: "Low stock"                        # CHANGE
+      productID: inventory.dp.low_stock        # CHANGE: must be equal to "id" of the contract
+      description: "Books that are running out or are out of stock."             # CHANGE
+      valueProposition: "A ready re-ordering list instead of filtering stock levels."  # CHANGE
+      type: derived data       # dataset | derived data | analytic view | raw data | ...
+      visibility: organisation # organisation = everybody in the company;
+                               # private / invitation = chosen consumers (required for personal data)
+      status: production       # draft | development | production | ...
+      productVersion: 1.0.0    # keep equal to "version" of the contract
+      created: "2026-12-01"    # CHANGE
+      updated: "2026-12-01"    # CHANGE
+      categories: ["inventory"]                # CHANGE
+      tags: ["stock", "re-ordering"]           # CHANGE
+      useCases:
+        - useCase:
+            useCaseTitle: "Re-ordering"        # CHANGE
+            useCaseDescription: "Which titles the Inventory team should order now."   # CHANGE
+
+  contract:
+    default:
+      $ref: ./datacontract.odcs.yaml           # do not change
+
+  # One entry per way of reaching the product; the first one is "default".
+  dataAccess:
+    default:
+      name:
+        en: SQL
+      description:
+        en: >-
+          PostgreSQL view dp.low_stock in database "inventory" (localhost:5434),
+          read-only login analyst_ro (password from .env).          # CHANGE
+      outputPortType: SQL
+      accessURL: postgresql://analyst_ro@localhost:5434/inventory   # CHANGE
+      contract:
+        $ref: "#/product/contract/default"
+    rest:                                      # remove if there is no REST access
+      name:
+        en: REST API
+      description:
+        en: PostgREST API over schema dp, anonymous read-only access.
+      outputPortType: API
+      format: JSON
+      authenticationMethod: none
+      specification: OAS
+      specsURL: http://localhost:3002/                   # CHANGE
+      accessURL: http://localhost:3002/low_stock         # CHANGE
+      contract:
+        $ref: "#/product/contract/default"
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Update frequency
+        description:
+          en: "Same snapshot as stock_levels. Local demo: no availability guarantee."   # CHANGE
+        dimensions:
+          - dimension: updateFrequency
+            objective: "never"     # CHANGE: never | live | on each run of ... | ...
+            unit: never            # remove unless objective is "never"
+
+  # Short summary of the rules in the contract (the contract is what is tested).
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Summary of the tested quality rules
+        description:
+          en: >-
+            Summary only. The executable rules are in the data contract
+            (product.contract) and are tested by the contract_tests_source job.
+        dimensions:                # CHANGE: one entry per kind of rule in the contract
+          - dimension: uniqueness
+            displaytitle:
+              en: "isbn is unique"
+            objective: 100
+            unit: percentage
+          - dimension: consistency
+            displaytitle:
+              en: "only books with fewer than 5 copies"
+            objective: 100
+            unit: percentage
+
+  license:
+    scope:
+      definition: Synthetic data created for an engineering thesis.
+      restrictions: "Internal use within the bookstore data mesh only."
+      permanent: true
+      exclusive: false
+      rights: [Reproduction, Display, Adaptation]
+    governance:
+      ownership: "Inventory domain (Inventory team)."   # CHANGE
+
+  dataHolder:
+    en:
+      legalName: Bookstore (fictional company, engineering thesis)
+      businessDomain: "Inventory"                   # CHANGE
+      contactName: "Inventory team"                 # CHANGE
+      email: inventory-team@bookstore.example       # CHANGE
+
+  # source-aligned = data of the domain's own system;
+  # consumer-aligned = built from other products (then the contract server is "duckdb")
+  x-alignment: source-aligned
