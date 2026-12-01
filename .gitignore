@@ -8,7 +8,7 @@ __pycache__/
 platform/evidence/node_modules/
 platform/evidence/.evidence/
 platform/evidence/build/
-platform/evidence/sources/*/db/
+platform/evidence/analytics/
 
 # Personal working notes (not part of the repository)
 CLAUDE.md
