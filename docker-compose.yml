@@ -188,6 +188,7 @@ services:
       - evidence_node_modules:/app/node_modules
       - analytics:/app/sources/book_analytics/db:ro
       - analytics:/app/sources/reviews/db:ro
+      - analytics:/app/sources/mesh/db:ro
     ports: ["3000:3000"]
 
   superset_db:

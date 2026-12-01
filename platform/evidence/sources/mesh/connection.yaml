@@ -1,0 +1,4 @@
+name: mesh
+type: duckdb
+options:
+  filename: db/analytics.duckdb

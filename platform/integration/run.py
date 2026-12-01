@@ -12,9 +12,11 @@ Adding a product to the analytics layer = adding its contract.
      with the contract's descriptions as comments,
   2. skip columns the contract marks "classification: restricted" (personal
      data): they never reach the analytics layer (governance rule),
-  3. run the SQL owned by domains that build their own products in DuckDB:
+  3. list all data products (contract + product description) in the platform
+     table mesh.data_products - the "shop window" of the mesh,
+  4. run the SQL owned by domains that build their own products in DuckDB:
      every domains/<domain>/duckdb/*.sql file, in name order,
-  4. swap the finished file into place, so consumers (Superset, Evidence)
+  5. swap the finished file into place, so consumers (Superset, Evidence)
      never see a half-built database.
 The platform provides the engine; the domains own the logic and the contracts.
 
@@ -114,6 +116,56 @@ def copy_products(con) -> None:
         con.execute(f"DETACH {alias}")
 
 
+def list_products(con) -> None:
+    """Platform table mesh.data_products: one row per data product of the mesh,
+    taken from its contract and product description (ODPS) - the "shop window"
+    shown on the Evidence page Data products."""
+    rows = []
+    for path in contract_paths():
+        folder = os.path.dirname(path)
+        with open(path, encoding="utf-8") as f:
+            contract = yaml.safe_load(f)
+        with open(os.path.join(folder, "dataproduct.yaml"), encoding="utf-8") as f:
+            product = yaml.safe_load(f)["product"]
+        details = product["details"]["en"]
+        props = [p for o in contract.get("schema") or [] for p in o.get("properties") or []]
+        rules = sum(len(o.get("quality") or []) for o in contract.get("schema") or []) + \
+            sum(len(p.get("quality") or []) for p in props)
+        ports = list((product.get("dataAccess") or {}).values())
+        sla = ((product.get("SLA") or {}).get("declarative") or {}).get("default") or {}
+        frequency = next((d.get("objective") for d in sla.get("dimensions") or []
+                          if d.get("dimension") == "updateFrequency"), None)
+        members = (contract.get("team") or {}).get("members") or []
+        rows.append((
+            contract["id"], details.get("name"), contract.get("domain"),
+            product.get("x-alignment"), details.get("type"), details.get("status"),
+            str(details.get("productVersion")), details.get("visibility"),
+            members[0]["username"] if members else None,
+            details.get("description"), details.get("valueProposition"),
+            ", ".join(sorted({p.get("outputPortType", "") for p in ports})),
+            "\n".join(f"{(p.get('name') or {}).get('en', p.get('outputPortType'))}: "
+                      f"{p.get('accessURL') or ' '.join(((p.get('description') or {}).get('en') or '').split())}"
+                      for p in ports),
+            frequency, len(props), rules,
+            sum(1 for p in props if p.get("classification") == "restricted"),
+            os.path.relpath(folder, DOMAINS_DIR).replace(os.sep, "/"),
+        ))
+    con.execute("CREATE SCHEMA IF NOT EXISTS mesh")
+    con.execute("""
+        CREATE TABLE mesh.data_products (
+            product_id VARCHAR, name VARCHAR, domain VARCHAR, alignment VARCHAR,
+            type VARCHAR, status VARCHAR, version VARCHAR, visibility VARCHAR,
+            owner VARCHAR, description VARCHAR, value_proposition VARCHAR,
+            ports VARCHAR, access VARCHAR, update_frequency VARCHAR,
+            columns INTEGER, quality_rules INTEGER, restricted_columns INTEGER,
+            folder VARCHAR)""")
+    con.executemany("INSERT INTO mesh.data_products VALUES "
+                    "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    con.execute("COMMENT ON TABLE mesh.data_products IS "
+                "'All data products of the mesh, from their contracts and product descriptions (platform).'")
+    print(f"Listed {len(rows)} data products in mesh.data_products")
+
+
 def main() -> None:
     started = time.time()
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
@@ -124,6 +176,7 @@ def main() -> None:
 
     con = duckdb.connect(tmp_path)
     copy_products(con)
+    list_products(con)
 
     for path in sorted(glob.glob(os.path.join(DOMAINS_DIR, "*", "duckdb", "*.sql"))):
         print(f"Running {path} ...")

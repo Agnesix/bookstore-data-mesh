@@ -50,7 +50,7 @@ The platform reads these files – there is no list of products anywhere else:
 |---|---|---|
 | `contract_descriptions` | contracts | writes the descriptions into the Postgres products (`COMMENT ON`, also shown by PostgREST) |
 | `contract_tests_source` | contracts + descriptions | validates all files against the official schemas and the platform's **governance rule** (personal data only in products with limited visibility), then tests the source-aligned products; **integration starts only if all pass** |
-| `integration` | contracts | copies every source product into `analytics.duckdb`, **without restricted columns** |
+| `integration` | contracts + descriptions | copies every source product into `analytics.duckdb`, **without restricted columns**, and lists all products in `mesh.data_products` (shown on the Evidence page *Data products*) |
 | `contract_tests_consumer` | contracts | tests the consumer-aligned product after integration |
 | `catalog_loader` | contracts + descriptions | fills the Amundsen catalogue |
 
@@ -149,7 +149,9 @@ Dashed elements are planned (not built yet).
   by the job afterwards.
 - **Catalogue** (`catalog/`) – Amundsen + a loader that builds the catalogue from the contracts and
   product descriptions (it does not connect to the domains; the contract tests check them).
-- **Evidence** (`evidence/`) – a "business card" page for each domain; Sales, Inventory and
+- **Evidence** (`evidence/`) – a page **Data products** listing every product of the mesh (built by
+  the integration job from the contracts and product descriptions, table `mesh.data_products`), and
+  a "business card" page for each domain; Sales, Inventory and
   the warehouse are read directly from the domain, so a failure of one domain affects only its page.
 - **Superset** (`superset/`) – SQL Lab and charts for self-service; the dashboard is stored as YAML
   and imported at start-up.
@@ -214,7 +216,7 @@ Database init scripts run only on an empty volume – after changing them, recre
 
 | Service | Address | Login |
 |---|---|---|
-| Evidence dashboards | http://localhost:3000 | – |
+| Evidence dashboards | http://localhost:3000 (list of all products: http://localhost:3000/data-products) | – |
 | Superset | http://localhost:8088 | `admin` / `SUPERSET_ADMIN_PASSWORD` |
 | Amundsen catalogue | http://localhost:5000 | – |
 | Reviews API (Swagger) | http://localhost:8000/docs | – |
