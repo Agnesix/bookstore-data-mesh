@@ -12,7 +12,7 @@ bookstores, authors and holidays across the full sales history.
 | **Owner** | Sales team |
 | **System** | Data warehouse `sales_dw` (internal star schema `dw`) |
 | **Technology** | PostgreSQL |
-| **Data products** | `dp.book_sales` – every sale with all attributes; consumers aggregate it themselves |
+| **Data products** | <Value data={domain_products_list} column=products/> – every sale with all attributes; consumers aggregate it themselves |
 | **Interfaces** | SQL – `localhost:5435`, database `sales_dw`, schema `dp` (role `analyst_ro`) |
 | **Uses data of** | Sales operational database (bills, books, authors), Sellers (employees, bookstore addresses) |
 
@@ -90,3 +90,32 @@ order by copies_sold desc
 ```
 
 <BarChart data={vacations} x=vacation y=copies_sold title="Copies sold: school holidays vs the rest of the year"/>
+
+## Data products of this domain
+
+_This list is built automatically from the product folders of the domain (data contract +
+product description) – see the page [Data products](/data-products) for all domains._
+
+```sql domain_products
+select case split_part(product_id, '.', 2)
+            when 'api'       then '/' || split_part(product_id, '.', 3)
+            when 'warehouse' then 'dp.' || split_part(product_id, '.', 3)
+            else split_part(product_id, '.', 2) || '.' || split_part(product_id, '.', 3)
+       end as product,
+       name, version, description
+from mesh.data_products
+where folder like 'sales/warehouse/%'
+order by product
+```
+
+```sql domain_products_list
+select string_agg(product, ', ' order by product) as products
+from ${domain_products}
+```
+
+<DataTable data={domain_products} rows=all>
+    <Column id=product title="Product"/>
+    <Column id=name/>
+    <Column id=version/>
+    <Column id=description wrap=true/>
+</DataTable>
