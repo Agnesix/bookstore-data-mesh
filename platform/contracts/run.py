@@ -13,7 +13,8 @@ Usage:
     python run.py source     validate ALL product folders, then test the
                              source-aligned products (gate before integration)
     python run.py consumer   test the consumer-aligned products, built by the
-                             integration job in DuckDB
+                             integration job in DuckDB; with CONSUMER_DATABASE
+                             set, in that (staged, not yet published) file
     python run.py validate   only validate (no database needed)
     python run.py describe   write the descriptions of the contracts into the
                              Postgres products (COMMENT ON) and let PostgREST
@@ -134,6 +135,17 @@ def contracts_of(dirs: list, consumer: bool) -> list:
     return paths
 
 
+def with_database(path: str, database: str) -> str:
+    """Copy of a DuckDB contract whose server "docker" points to another file
+    (the staged analytics file); the contract in the repository is unchanged."""
+    contract = load_yaml(path)
+    docker_server(contract)["database"] = database
+    copy = os.path.join("/tmp", os.path.relpath(path, DOMAINS_DIR).replace(os.sep, "_"))
+    with open(copy, "w", encoding="utf-8") as f:
+        yaml.safe_dump(contract, f, sort_keys=False, allow_unicode=True)
+    return copy
+
+
 def describe(dirs: list) -> int:
     """COMMENT ON the Postgres products and their columns, from the contracts.
 
@@ -204,6 +216,10 @@ def main() -> int:
             return 0
 
     paths = contracts_of(dirs, consumer=(mode == "consumer"))
+    staged = os.getenv("CONSUMER_DATABASE")
+    if mode == "consumer" and staged:
+        paths = [with_database(p, staged) for p in paths]
+        print(f"Consumer products are tested in the staged file {staged} (not yet published)")
     print(f"Testing {len(paths)} {mode} contracts on server '{SERVER}'")
     if not paths:
         return 0

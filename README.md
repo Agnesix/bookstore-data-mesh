@@ -51,7 +51,8 @@ The platform reads these files – there is no list of products anywhere else:
 | `contract_descriptions` | contracts | writes the descriptions into the Postgres products (`COMMENT ON`, also shown by PostgREST) |
 | `contract_tests_source` | contracts + descriptions | validates all files against the official schemas and the platform's **governance rule** (personal data only in products with limited visibility), then tests the source-aligned products; **integration starts only if all pass** |
 | `integration` | contracts + descriptions | copies every source product into `analytics.duckdb`, **without restricted columns**, and lists all products in `mesh.data_products` (shown on the Evidence page *Data products*) |
-| `contract_tests_consumer` | contracts | tests the consumer-aligned product after integration |
+| `contract_tests_consumer` | contracts | tests the consumer-aligned product in the new, not yet published file |
+| `integration_publish` | – | publishes the new `analytics.duckdb` (atomic swap) **only if the consumer test passed** – dashboards never see a failing product |
 | `catalog_loader` | contracts + descriptions | fills the Amundsen catalogue |
 
 **Federated governance example – personal data.** A column classified `restricted` may only appear in a
@@ -197,7 +198,8 @@ Requirements: Docker Desktop (with Docker Compose v2) and about **4 GB of memory
    ```
 3. Check the state – long-running services should be `running` / `healthy`; one-off jobs
    (`sales_dw_etl`, `contract_descriptions`, `contract_tests_source`, `integration`,
-   `contract_tests_consumer`, `superset_init`, `catalog_loader`) should end with `exited (0)`:
+   `contract_tests_consumer`, `integration_publish`, `superset_init`, `catalog_loader`) should end with
+   `exited (0)`:
    ```powershell
    docker compose ps -a
    ```
@@ -206,8 +208,7 @@ Useful commands:
 
 | What | Command |
 |---|---|
-| Test the contracts, then rebuild `analytics.duckdb` (with logs) | `docker compose up --build integration` |
-| Test the consumer product | `docker compose up contract_tests_consumer` |
+| Test the contracts, rebuild and publish `analytics.duckdb` (whole chain, with logs) | `docker compose up --build integration_publish` |
 | Reload the Sales warehouse (then its descriptions) | `docker compose up sales_dw_etl contract_descriptions` |
 | Refresh the catalogue | `docker compose up catalog_loader` |
 | Reload Evidence data | `docker compose restart evidence` |

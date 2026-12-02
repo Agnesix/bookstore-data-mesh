@@ -83,12 +83,13 @@ It validates both files against the official ODCS / ODPS schemas and checks that
 ## 6. Run the platform
 
 ```powershell
-docker compose up --build contract_tests_consumer
+docker compose up --build integration_publish
 ```
 
 This one command runs the whole chain: descriptions into the database → validation and tests of all
-source products (the gate) → integration (copies the new product into `analytics.duckdb`) → test of
-the consumer product. Every job must end with exit code 0. Then refresh the catalogue and the
+source products (the gate) → integration (copies the new product into a new `analytics.duckdb`) → test of
+the consumer product → publication of the new file for the dashboards. Every job must end with exit
+code 0. Then refresh the catalogue and the
 dashboards:
 
 ```powershell
@@ -140,7 +141,7 @@ of all products.)
 3. Run the platform again, so that every part forgets the product:
 
    ```powershell
-   docker compose up contract_tests_consumer
+   docker compose up integration_publish
    ```
 
    ```powershell
