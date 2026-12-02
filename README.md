@@ -49,10 +49,10 @@ The platform reads these files – there is no list of products anywhere else:
 | Platform job | Reads | Does |
 |---|---|---|
 | `contract_descriptions` | contracts | writes the descriptions into the Postgres products (`COMMENT ON`, also shown by PostgREST) |
-| `contract_tests_source` | contracts + descriptions | validates all files against the official schemas and the platform's **governance rule** (personal data only in products with limited visibility), then tests the source-aligned products; **integration starts only if all pass** |
-| `integration` | contracts + descriptions | copies every source product into `analytics.duckdb`, **without restricted columns**, and lists all products in `mesh.data_products` (shown on the Evidence page *Data products*) |
+| `contract_tests_source` | contracts + descriptions | validates all files against the official schemas and the platform's **governance rule** (personal data only in products with limited visibility), then tests **each** source-aligned product and records the result per product (`contract_results/source.json`) |
+| `integration` | contracts + descriptions + test results | copies every source product **that passed** into a new `analytics.duckdb`, **without restricted columns**; a product that failed keeps its **last good copy**; lists all products with their test status in `mesh.data_products` (Evidence page *Data products*) |
 | `contract_tests_consumer` | contracts | tests the consumer-aligned product in the new, not yet published file |
-| `integration_publish` | – | publishes the new `analytics.duckdb` (atomic swap) **only if the consumer test passed** – dashboards never see a failing product |
+| `integration_publish` | test results | a consumer product that failed is replaced by its last good copy, then the new `analytics.duckdb` is published (atomic swap) – dashboards never see a product that fails its contract |
 | `catalog_loader` | contracts + descriptions | fills the Amundsen catalogue |
 
 **Federated governance example – personal data.** A column classified `restricted` may only appear in a
@@ -266,8 +266,10 @@ This is a skeleton meant to explain the idea, not a production system.
 - **Simple security** – one read-only role for all consumers, one Superset admin, REST APIs without
   authentication, MongoDB without a password (reachable only from this computer). Passwords live in
   a local `.env` file.
-- **One central quality gate** – a failed contract of any domain stops the integration of all
-  domains (the last good `analytics.duckdb` stays); a real mesh would gate each domain separately.
+- **Quality gate per product, last good copy only** – a product that fails its contract keeps its
+  last good copy in the analytics layer; there is no history of older versions, and on the very first
+  start (no good copy yet) a failing source product is missing, which also stops the consumer product
+  built from it.
 - **Contracts are not versioned yet** – a breaking change has no `v2` side by side.
 - **Amundsen is archived** – the last released versions are used (pinned by digest). It has no
   native "domain" or "data product" concepts; they are shown with tags, badges and owners.

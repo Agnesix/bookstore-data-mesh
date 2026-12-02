@@ -18,11 +18,15 @@ Adding a product to the analytics layer = adding its contract.
      every domains/<domain>/duckdb/*.sql file, in name order,
   5. move the finished file to the STAGED path (not yet seen by consumers).
 
-Then the job contract_tests_consumer tests the consumer-aligned products in
-the staged file, and only if they pass, "python run.py publish" (job
-integration_publish) swaps the staged file into the place read by Superset
-and Evidence. Consumers therefore never see a half-built file, nor a file
-whose consumer products break their contracts: they keep the last good one.
+The quality gate works PER PRODUCT. The contract tests write a result for every
+product (RESULTS_DIR/source.json, consumer.json); a source product that failed
+is not copied fresh - its last good copy is taken from the published file, so
+one broken product does not stop the others. The job contract_tests_consumer
+tests the consumer-aligned products in the staged file, and "python run.py
+publish" (job integration_publish) replaces failed consumer products by their
+last good copy and then swaps the staged file into the place read by Superset
+and Evidence. mesh.data_products shows the test status and where the data of
+each product comes from (fresh / last good copy / missing).
 The platform provides the engine; the domains own the logic and the contracts.
 
 Usage: python run.py [build | publish]   (default: build)
@@ -31,6 +35,7 @@ Every run rebuilds the file from scratch, so the result is always
 reproducible from the sources.
 """
 import glob
+import json
 import os
 import sys
 import time
@@ -44,6 +49,7 @@ DOMAINS_DIR = os.getenv("DOMAINS_DIR", "/domains")
 SERVER = os.getenv("CONTRACT_SERVER", "docker")
 ANALYST_USER = "analyst_ro"
 ANALYST_PASSWORD = os.environ.get("ANALYST_PASSWORD")  # needed by "build" only
+RESULTS_DIR = os.getenv("RESULTS_DIR", "/data/contract_results")  # written by the contract tests
 
 
 def quote(value: str) -> str:
@@ -60,6 +66,57 @@ def contract_paths() -> list:
     patterns = [os.path.join(DOMAINS_DIR, "*", "products", "*", "datacontract.odcs.yaml"),
                 os.path.join(DOMAINS_DIR, "*", "*", "products", "*", "datacontract.odcs.yaml")]
     return sorted(p for pattern in patterns for p in glob.glob(pattern))
+
+
+def rel_of(contract_path: str) -> str:
+    """Product folder relative to domains/, e.g. sales/products/books (key of the test results)."""
+    return os.path.relpath(os.path.dirname(contract_path), DOMAINS_DIR).replace(os.sep, "/")
+
+
+def load_results(mode: str):
+    """Per-product results of the contract tests ({folder: {passed, reason}}), or None."""
+    path = os.path.join(RESULTS_DIR, f"{mode}.json")
+    if not os.path.exists(path):
+        print(f"No {mode} test results in {path}: every {mode} product counts as not tested")
+        return None
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    print(f"Using {mode} test results from {data.get('tested_at')}")
+    return data["results"]
+
+
+def test_status(results, rel: str):
+    """(contract_status, reason) of one product."""
+    result = (results or {}).get(rel)
+    if result is None:
+        return "not tested", "no test result for this product"
+    return ("passed", None) if result["passed"] else ("failed", result.get("reason"))
+
+
+def attach_live(con) -> bool:
+    """Attach the currently published file (read-only) to take last good copies from it."""
+    if not os.path.exists(OUTPUT_PATH):
+        return False
+    con.execute(f"ATTACH {quote(OUTPUT_PATH)} AS live (READ_ONLY)")
+    return True
+
+
+def copy_last_good(con, has_live: bool, schema: str, name: str) -> bool:
+    """Copy schema.name from the published file into the new one; False if there is none."""
+    if not has_live or not con.execute(
+            "SELECT count(*) FROM duckdb_tables() WHERE database_name = 'live' "
+            "AND schema_name = ? AND table_name = ?", [schema, name]).fetchone()[0]:
+        return False
+    con.execute(f"CREATE TABLE {ident(schema)}.{ident(name)} AS SELECT * FROM live.{ident(schema)}.{ident(name)}")
+    return True
+
+
+def add_comments(con, table: str, obj: dict, public: list) -> None:
+    if obj.get("description"):
+        con.execute(f"COMMENT ON TABLE {table} IS {quote(obj['description'])}")
+    for p in public:
+        if p.get("description"):
+            con.execute(f"COMMENT ON COLUMN {table}.{ident(p['name'])} IS {quote(p['description'])}")
 
 
 def source_relation(con, server: dict, physical_name: str, attached: dict) -> str:
@@ -92,8 +149,11 @@ def target_schema(contract: dict, server: dict) -> str:
     return contract["domain"]
 
 
-def copy_products(con) -> None:
+def copy_products(con, results, state: dict) -> None:
+    """Fresh copy of every source product that passed its contract; for the others
+    the last good copy from the published file (per-product quality gate)."""
     con.execute("SET force_download = true")  # read_json over HTTP (FastAPI answers HEAD with 405)
+    has_live = attach_live(con)
     attached = {}
     for path in contract_paths():
         with open(path, encoding="utf-8") as f:
@@ -105,6 +165,16 @@ def copy_products(con) -> None:
             continue  # built inside DuckDB by its own domain (step 3)
         schema = target_schema(contract, server)
         con.execute(f"CREATE SCHEMA IF NOT EXISTS {ident(schema)}")
+        rel = rel_of(path)
+        status, reason = test_status(results, rel)
+        if status != "passed":
+            kept = all(copy_last_good(con, has_live, schema, obj.get("physicalName", obj["name"]))
+                       for obj in contract["schema"])
+            state[rel] = (status, reason, "last good copy" if kept else "missing")
+            print(f"KEPT LAST GOOD COPY of {contract['id']} (contract {status}: {reason})" if kept else
+                  f"SKIPPED {contract['id']} (contract {status}, and no good copy exists yet)")
+            continue
+        state[rel] = ("passed", None, "fresh")
         for obj in contract["schema"]:
             name = obj.get("physicalName", obj["name"])
             props = obj.get("properties", [])
@@ -114,18 +184,16 @@ def copy_products(con) -> None:
             table = f"{ident(schema)}.{ident(name)}"
             con.execute(f"CREATE TABLE {table} AS SELECT {columns} "
                         f"FROM {source_relation(con, server, name, attached)}")
-            if obj.get("description"):
-                con.execute(f"COMMENT ON TABLE {table} IS {quote(obj['description'])}")
-            for p in public:
-                if p.get("description"):
-                    con.execute(f"COMMENT ON COLUMN {table}.{ident(p['name'])} IS {quote(p['description'])}")
+            add_comments(con, table, obj, public)
             note = f" (restricted, not copied: {', '.join(skipped)})" if skipped else ""
             print(f"Copied {contract['id']} -> {schema}.{name}{note}")
     for alias in attached.values():
         con.execute(f"DETACH {alias}")
+    if has_live:
+        con.execute("DETACH live")
 
 
-def list_products(con) -> None:
+def list_products(con, state: dict) -> None:
     """Platform table mesh.data_products: one row per data product of the mesh,
     taken from its contract and product description (ODPS) - the "shop window"
     shown on the Evidence page Data products."""
@@ -158,6 +226,7 @@ def list_products(con) -> None:
             frequency, len(props), rules,
             sum(1 for p in props if p.get("classification") == "restricted"),
             os.path.relpath(folder, DOMAINS_DIR).replace(os.sep, "/"),
+            *state.get(rel_of(path), ("pending", None, "fresh")),
         ))
     con.execute("CREATE SCHEMA IF NOT EXISTS mesh")
     con.execute("""
@@ -167,19 +236,53 @@ def list_products(con) -> None:
             owner VARCHAR, description VARCHAR, value_proposition VARCHAR,
             ports VARCHAR, access VARCHAR, update_frequency VARCHAR,
             columns INTEGER, quality_rules INTEGER, restricted_columns INTEGER,
-            folder VARCHAR)""")
+            folder VARCHAR, contract_status VARCHAR, contract_reason VARCHAR, data_from VARCHAR)""")
     con.executemany("INSERT INTO mesh.data_products VALUES "
-                    "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+                    "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
     con.execute("COMMENT ON TABLE mesh.data_products IS "
                 "'All data products of the mesh, from their contracts and product descriptions (platform).'")
     print(f"Listed {len(rows)} data products in mesh.data_products")
 
 
 def publish() -> int:
-    """Swap the tested staged file into the place read by consumers (atomic)."""
+    """Swap the tested staged file into the place read by consumers (atomic).
+
+    Consumer-aligned products that failed their contract are first replaced in
+    the staged file by their last good copy from the published file, so only
+    they stay old - everything else is published fresh."""
     if not os.path.exists(STAGED_PATH):
         print(f"Nothing to publish: {STAGED_PATH} does not exist (run the integration job first)")
         return 1
+    results = load_results("consumer")
+    con = duckdb.connect(STAGED_PATH)
+    has_live = attach_live(con)
+    for path in contract_paths():
+        with open(path, encoding="utf-8") as f:
+            contract = yaml.safe_load(f)
+        server = next((s for s in contract.get("servers", []) if s["server"] == SERVER), None)
+        if not server or server["type"] != "duckdb":
+            continue
+        rel = rel_of(path)
+        status, reason = test_status(results, rel)
+        data_from = "fresh"
+        if status != "passed":
+            data_from = "last good copy"
+            for obj in contract["schema"]:
+                schema, name = server.get("schema", "main"), obj.get("physicalName", obj["name"])
+                con.execute(f"DROP TABLE IF EXISTS {ident(schema)}.{ident(name)}")
+                if not copy_last_good(con, has_live, schema, name):
+                    data_from = "missing"
+            print(f"{contract['id']}: contract {status} ({reason}) -> " +
+                  ("last good copy published" if data_from != "missing" else "not published (no good copy yet)"))
+        con.execute("UPDATE mesh.data_products SET contract_status = ?, contract_reason = ?, data_from = ? "
+                    "WHERE folder = ?", [status, reason, data_from, rel])
+    if has_live:
+        con.execute("DETACH live")
+    con.execute("CHECKPOINT")
+    con.close()
+    for leftover in (STAGED_PATH + ".wal",):
+        if os.path.exists(leftover):
+            os.remove(leftover)
     os.replace(STAGED_PATH, OUTPUT_PATH)
     print(f"Published: {STAGED_PATH} -> {OUTPUT_PATH}")
     return 0
@@ -197,8 +300,9 @@ def build() -> int:
             os.remove(leftover)
 
     con = duckdb.connect(tmp_path)
-    copy_products(con)
-    list_products(con)
+    state = {}
+    copy_products(con, load_results("source"), state)
+    list_products(con, state)
 
     for path in sorted(glob.glob(os.path.join(DOMAINS_DIR, "*", "duckdb", "*.sql"))):
         print(f"Running {path} ...")

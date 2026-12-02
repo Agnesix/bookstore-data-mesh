@@ -348,6 +348,7 @@ services:
   contract_tests_source:
     image: datacontract/cli:${DATACONTRACT_VERSION}
     restart: "no"
+    user: "0:0"   # writes the test results into the analytics volume (owned by root)
     command: ["source"]
     networks: [ mesh-net ]
     entrypoint: ["python", "/job/run.py"]
@@ -357,6 +358,7 @@ services:
     volumes:
       - ./domains:/domains:ro
       - ./platform/contracts:/job:ro
+      - analytics:/data   # writes the per-product results to /data/contract_results
     depends_on:
       sales_db:
         condition: service_healthy
@@ -372,13 +374,14 @@ services:
   contract_tests_consumer:
     image: datacontract/cli:${DATACONTRACT_VERSION}
     restart: "no"
+    user: "0:0"   # writes the test results into the analytics volume (owned by root)
     command: ["consumer"]
     networks: [ mesh-net ]
     entrypoint: ["python", "/job/run.py"]
     environment:
       CONSUMER_DATABASE: /data/analytics.staged.duckdb
     volumes:
-      - analytics:/data:ro
+      - analytics:/data   # reads the staged file, writes the per-product results
       - ./domains:/domains:ro
       - ./platform/contracts:/job:ro
     depends_on:
@@ -394,6 +397,7 @@ services:
     command: ["python", "run.py", "publish"]
     volumes:
       - analytics:/data
+      - ./domains:/domains:ro   # contracts: which consumer products to check
     depends_on:
       contract_tests_consumer:
         condition: service_completed_successfully

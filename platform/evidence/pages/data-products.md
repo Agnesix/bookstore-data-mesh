@@ -18,7 +18,8 @@ the integration job runs. A new product folder appears here automatically._
 select count(*)                                              as products,
        count(distinct domain)                                as domains,
        sum(quality_rules)                                    as quality_rules,
-       count(*) filter (where alignment = 'consumer-aligned') as consumer_products
+       count(*) filter (where alignment = 'consumer-aligned') as consumer_products,
+       count(*) filter (where contract_status = 'passed')    as passed_products
 from mesh.data_products
 ```
 
@@ -26,6 +27,7 @@ from mesh.data_products
 <BigValue data={totals} value=domains           title="Domains"/>
 <BigValue data={totals} value=quality_rules     title="Tested quality rules" fmt=num0/>
 <BigValue data={totals} value=consumer_products title="Built from other products"/>
+<BigValue data={totals} value=passed_products   title="Passed their contract (last run)"/>
 
 ## Products per domain
 
@@ -44,7 +46,7 @@ order by domain
 ## What each product is
 
 ```sql products
-select name, domain, type, version, quality_rules,
+select name, domain, type, version, quality_rules, contract_status,
        case update_frequency
             when 'never' then 'snapshot'
             when 'on each run of the integration job' then 'each integration'
@@ -59,15 +61,35 @@ order by domain, name
 <DataTable data={products} rows=all>
     <Column id=name title="Product"/>
     <Column id=owner title="Owner"/>
+    <Column id=type/>
     <Column id=description wrap=true/>
 </DataTable>
 
 <DataTable data={products} rows=all>
     <Column id=name title="Product"/>
-    <Column id=type/>
     <Column id=version/>
     <Column id=refreshed title="Refreshed"/>
     <Column id=quality_rules title="Rules" fmt=num0/>
+    <Column id=contract_status title="Last test"/>
+</DataTable>
+
+## Quality gate – last run
+
+Before the platform uses a product, it tests the product against its contract. The gate works
+**per product**: a product that fails is not refreshed – consumers keep its **last good copy** –
+while all other products are refreshed as usual.
+
+```sql gate
+select name, contract_status, data_from, coalesce(contract_reason, '') as reason
+from mesh.data_products
+order by contract_status = 'passed', name
+```
+
+<DataTable data={gate} rows=all>
+    <Column id=name title="Product"/>
+    <Column id=contract_status title="Last test"/>
+    <Column id=data_from title="Data shown"/>
+    <Column id=reason title="Why it failed" wrap=true/>
 </DataTable>
 
 ## How to reach them
