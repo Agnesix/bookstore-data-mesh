@@ -375,6 +375,8 @@ services:
     command: ["consumer"]
     networks: [ mesh-net ]
     entrypoint: ["python", "/job/run.py"]
+    environment:
+      CONSUMER_DATABASE: /data/analytics.staged.duckdb
     volumes:
       - analytics:/data:ro
       - ./domains:/domains:ro
@@ -383,6 +385,17 @@ services:
       integration:
         condition: service_completed_successfully
       contract_descriptions:
+        condition: service_completed_successfully
+
+  # Publishes the staged analytics file only after the consumer contracts pass
+  integration_publish:
+    build: ./platform/integration
+    restart: "no"
+    command: ["python", "run.py", "publish"]
+    volumes:
+      - analytics:/data
+    depends_on:
+      contract_tests_consumer:
         condition: service_completed_successfully
 
   contract_descriptions:

@@ -16,25 +16,34 @@ Adding a product to the analytics layer = adding its contract.
      table mesh.data_products - the "shop window" of the mesh,
   4. run the SQL owned by domains that build their own products in DuckDB:
      every domains/<domain>/duckdb/*.sql file, in name order,
-  5. swap the finished file into place, so consumers (Superset, Evidence)
-     never see a half-built database.
+  5. move the finished file to the STAGED path (not yet seen by consumers).
+
+Then the job contract_tests_consumer tests the consumer-aligned products in
+the staged file, and only if they pass, "python run.py publish" (job
+integration_publish) swaps the staged file into the place read by Superset
+and Evidence. Consumers therefore never see a half-built file, nor a file
+whose consumer products break their contracts: they keep the last good one.
 The platform provides the engine; the domains own the logic and the contracts.
+
+Usage: python run.py [build | publish]   (default: build)
 
 Every run rebuilds the file from scratch, so the result is always
 reproducible from the sources.
 """
 import glob
 import os
+import sys
 import time
 
 import duckdb
 import yaml
 
-OUTPUT_PATH = os.getenv("OUTPUT_PATH", "/data/analytics.duckdb")
+OUTPUT_PATH = os.getenv("OUTPUT_PATH", "/data/analytics.duckdb")          # read by consumers
+STAGED_PATH = os.getenv("STAGED_PATH", "/data/analytics.staged.duckdb")   # waits for the tests
 DOMAINS_DIR = os.getenv("DOMAINS_DIR", "/domains")
 SERVER = os.getenv("CONTRACT_SERVER", "docker")
 ANALYST_USER = "analyst_ro"
-ANALYST_PASSWORD = os.environ["ANALYST_PASSWORD"]
+ANALYST_PASSWORD = os.environ.get("ANALYST_PASSWORD")  # needed by "build" only
 
 
 def quote(value: str) -> str:
@@ -166,10 +175,23 @@ def list_products(con) -> None:
     print(f"Listed {len(rows)} data products in mesh.data_products")
 
 
-def main() -> None:
+def publish() -> int:
+    """Swap the tested staged file into the place read by consumers (atomic)."""
+    if not os.path.exists(STAGED_PATH):
+        print(f"Nothing to publish: {STAGED_PATH} does not exist (run the integration job first)")
+        return 1
+    os.replace(STAGED_PATH, OUTPUT_PATH)
+    print(f"Published: {STAGED_PATH} -> {OUTPUT_PATH}")
+    return 0
+
+
+def build() -> int:
+    if not ANALYST_PASSWORD:
+        print("ANALYST_PASSWORD is not set")
+        return 1
     started = time.time()
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    tmp_path = OUTPUT_PATH + ".building"
+    os.makedirs(os.path.dirname(STAGED_PATH), exist_ok=True)
+    tmp_path = STAGED_PATH + ".building"
     for leftover in (tmp_path, tmp_path + ".wal"):
         if os.path.exists(leftover):
             os.remove(leftover)
@@ -193,9 +215,14 @@ def main() -> None:
 
     con.execute("CHECKPOINT")
     con.close()
-    os.replace(tmp_path, OUTPUT_PATH)
-    print(f"Done: {OUTPUT_PATH} ({time.time() - started:.1f} s)")
+    os.replace(tmp_path, STAGED_PATH)
+    print(f"Done: {STAGED_PATH} ({time.time() - started:.1f} s) - staged; consumers still read "
+          f"{OUTPUT_PATH} until the consumer contracts pass and the file is published")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    mode = sys.argv[1] if len(sys.argv) > 1 else "build"
+    if mode not in ("build", "publish"):
+        sys.exit(f"unknown mode '{mode}' (use build or publish)")
+    sys.exit(build() if mode == "build" else publish())
