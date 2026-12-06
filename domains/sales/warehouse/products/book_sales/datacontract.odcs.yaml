@@ -5,7 +5,7 @@ apiVersion: v3.2.0
 kind: DataContract
 id: sales.warehouse.book_sales
 name: Book sales (warehouse)
-version: 1.0.0
+version: 2.0.0
 status: active
 domain: sales
 description:
@@ -119,12 +119,12 @@ schema:
         physicalType: character varying(20)
         logicalType: string
         required: true
-        description: Highest education of the seller, normalised spelling.
+        description: Education category of the seller (HR values grouped into the categories of the warehouse design).
         quality:
           - type: library
             metric: invalidValues
             arguments:
-              validValues: [primary, secondary, technician, BSc, engineer, MSc, PhD, professor]
+              validValues: [vocational, incomplete secondary, secondary, incomplete higher, higher, doctorate]
             mustBe: 0
             dimension: conformity
       - {name: seller_position, physicalType: character varying(15), logicalType: string, required: true, description: "seller / director."}

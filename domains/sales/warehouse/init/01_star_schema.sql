@@ -121,8 +121,8 @@ CREATE TABLE dw.dim_seller (
     bookstore_key       integer REFERENCES dw.dim_bookstore,
     CONSTRAINT chk_age_category CHECK (age_category IN ('between 15 and 17', 'between 18 and 21', 'between 22 and 29',
                                                         'between 30 and 49', 'between 50 and 64', 'more than 64')),
-    CONSTRAINT chk_education CHECK (education IN ('primary', 'secondary', 'technician', 'BSc', 'engineer',
-                                                  'MSc', 'PhD', 'professor')),
+    CONSTRAINT chk_education CHECK (education IN ('vocational', 'incomplete secondary', 'secondary',
+                                                  'incomplete higher', 'higher', 'doctorate')),
     CONSTRAINT chk_employment_position CHECK (employment_position IN ('seller', 'director')),
     CONSTRAINT chk_work_experience CHECK (work_experience IN ('up to one year', 'between one and five years',
                                                               'more than five years'))
