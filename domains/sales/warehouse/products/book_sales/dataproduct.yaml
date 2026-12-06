@@ -14,9 +14,10 @@ product:
       type: analytic view
       visibility: organisation
       status: production
-      productVersion: 1.0.0
+      productVersion: 2.0.0
+      versionNotes: "2.0.0 (2026-12-06): seller_education uses the six education categories of the warehouse design instead of the HR values."
       created: "2026-11-19"
-      updated: "2026-11-29"
+      updated: "2026-12-06"
       categories: ["sales", "data warehouse"]
       tags: ["sales", "warehouse", "sellers", "bookstores", "authors"]
       useCases:

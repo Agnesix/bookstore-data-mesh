@@ -82,7 +82,18 @@ SELECT e.pin,
             WHEN age < 50 THEN 'between 30 and 49'
             WHEN age < 65 THEN 'between 50 and 64'
             ELSE               'more than 64' END,
-       CASE e.education WHEN 'Phd' THEN 'PhD' WHEN 'profesor' THEN 'professor' ELSE e.education END,
+       -- HR values -> education categories of the warehouse design
+       -- (vocational and incomplete higher exist in the design but no HR value maps to them)
+       CASE e.education
+            WHEN 'primary'    THEN 'incomplete secondary'
+            WHEN 'secondary'  THEN 'secondary'
+            WHEN 'technician' THEN 'secondary'
+            WHEN 'BSc'        THEN 'higher'
+            WHEN 'engineer'   THEN 'higher'
+            WHEN 'MSc'        THEN 'higher'
+            WHEN 'Phd'        THEN 'doctorate'
+            WHEN 'profesor'   THEN 'doctorate'
+       END,
        CASE e.position WHEN 'salesperson' THEN 'seller' ELSE e.position END,
        CASE WHEN experience < 1 THEN 'up to one year'
             WHEN experience <= 5 THEN 'between one and five years'
