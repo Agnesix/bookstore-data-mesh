@@ -16,6 +16,10 @@ Usage:
                              integration job in DuckDB; with CONSUMER_DATABASE
                              set, in that (staged, not yet published) file
     python run.py validate   only validate (no database needed); exit 1 on errors
+    python run.py describe   write the descriptions of the contracts into the
+                             Postgres products (COMMENT ON) and let PostgREST
+                             reload them; needs the owner login of the databases
+                             (POSTGRES_USER / POSTGRES_PASSWORD)
 
 The gate works PER PRODUCT: "source" and "consumer" test each contract on its
 own and write the result of every product to RESULTS_DIR/<mode>.json
@@ -24,16 +28,12 @@ data only from products that passed and keeps the last good copy of the
 others - one broken product does not stop the rest of the mesh. These two
 modes end with exit code 0 when the results were written (a crash = exit 1,
 which stops the chain).
-    python run.py describe   write the descriptions of the contracts into the
-                             Postgres products (COMMENT ON) and let PostgREST
-                             reload them; needs the owner login of the databases
-                             (POSTGRES_USER / POSTGRES_PASSWORD)
 
 Validation = both files against the official JSON schemas (stored in
 schemas/, so it works offline) + consistency between them + governance
 rules of the platform (personal data only in products with limited
-visibility). Tests = the
-datacontract-cli "ci" command on server "docker" of each contract.
+visibility). Tests = the datacontract-cli "ci" command on server "docker"
+of each contract.
 Descriptions live only in the contracts; "describe" copies them to the
 databases so that psql users and the PostgREST API documentation see them too.
 """
@@ -108,6 +108,7 @@ def validate(dirs: list) -> dict:
 
 
 def validate_folder(d: str) -> list:
+    """Error messages of one product folder (empty list = valid)."""
     odcs = schema_validator("odcs-json-schema-v3.2.0.json")
     odps = schema_validator("odps-v4.2.json")
     errors = []
@@ -190,6 +191,7 @@ def test_products(dirs: list, mode: str, invalid: dict) -> dict:
                             "reason": "invalid product files: " + invalid[rel][0][:200]}
             print(f"  {rel}: NOT TESTED - invalid product files")
             continue
+        # datacontract-cli checks columns, types and quality rules; exit 0 = passed
         run = subprocess.run(["datacontract", "ci", "--server", SERVER,
                               with_database(path, staged) if staged else path],
                              capture_output=True, text=True)
@@ -210,6 +212,7 @@ def test_products(dirs: list, mode: str, invalid: dict) -> dict:
 def write_results(mode: str, results: dict) -> None:
     os.makedirs(RESULTS_DIR, exist_ok=True)
     target = os.path.join(RESULTS_DIR, f"{mode}.json")
+    # write .tmp, then rename: a reader never sees a half-written file
     with open(target + ".tmp", "w", encoding="utf-8") as f:
         json.dump({"tested_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
                    "results": results}, f, indent=2)

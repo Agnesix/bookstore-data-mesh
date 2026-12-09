@@ -1,3 +1,6 @@
+-- Domain: SALES | Operational system (pg_dump; internal schema "public",
+-- not visible to consumers - 02_data_products.sql publishes views in "dp").
+
 --
 -- PostgreSQL database dump
 --

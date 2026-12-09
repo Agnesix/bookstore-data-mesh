@@ -1,5 +1,8 @@
 """
 Reviews domain - REST API over the MongoDB "reviews" collection.
+
+/reviews and /ratings are the domain's data products (contracts in
+domains/reviews/products/); consumers never connect to MongoDB directly.
 Interactive documentation: http://localhost:8000/docs
 """
 import os
@@ -21,7 +24,7 @@ app = FastAPI(
 
 @app.get("/health", tags=["service"])
 def health():
-    """Checks that the service can reach MongoDB."""
+    """Checks that the service can reach MongoDB (used by the Docker healthcheck)."""
     client.admin.command("ping")
     return {"status": "ok"}
 
@@ -34,11 +37,13 @@ def list_reviews(isbn: str | None = None, min_rating: int | None = None):
         query["isbn"] = isbn
     if min_rating:
         query["rating"] = {"$gte": min_rating}
-    return list(reviews.find(query, {"_id": 0}))
+    return list(reviews.find(query, {"_id": 0}))   # _id (ObjectId) is not JSON
+
 
 @app.get("/ratings", tags=["ratings"])
 def book_ratings():
     """Average rating and number of reviews for every reviewed book."""
+    # Aggregation pipeline = GROUP BY isbn ... ORDER BY isbn, computed in MongoDB
     pipeline = [
         {"$group": {
             "_id": "$isbn",

@@ -1,12 +1,17 @@
-# Data mesh bookstore
+# Data mesh bookstore. Values like ${POSTGRES_VERSION} come from .env.
+# Groups: 1. domains (own systems + data products), 2. platform (one-off jobs:
+# contract tests, integration, catalogue), 3. consumers (Evidence, Superset).
+# One-off jobs (restart: "no") are chained with service_completed_successfully:
+#   sales_dw_etl -> contract_descriptions -> contract_tests_source
+#     -> integration -> contract_tests_consumer -> integration_publish
 name: bookstore-mesh
 
-# Shared settings for every domain database
+# Shared settings for every domain database (YAML anchor, pasted with <<: *domain-db)
 x-domain-db: &domain-db
   image: postgres:${POSTGRES_VERSION}
   restart: unless-stopped
   networks: [mesh-net]
-  healthcheck:
+  healthcheck:   # "$$" = a literal "$" for the shell in the container
     test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
     interval: 5s
     timeout: 5s
@@ -14,7 +19,13 @@ x-domain-db: &domain-db
 
 services:
 
-  # Domain: Sales (PostgreSQL)
+  # ===================================================================
+  # 1. DOMAINS
+  # ===================================================================
+
+  # Domain: Sales (PostgreSQL). Init scripts run only on an empty volume, in
+  # name order: operational data, data products (schema dp), shared roles.
+  # Files are mounted one by one (a file cannot be mounted into a :ro folder).
   sales_db:
     <<: *domain-db
     container_name: sales_db
@@ -22,7 +33,7 @@ services:
       POSTGRES_DB: sales
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD}       # read by 99_roles.sh
       AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD}
     ports: ["5433:5432"]
     volumes:
@@ -31,6 +42,7 @@ services:
       - ./domains/sales/init/02_data_products.sql:/docker-entrypoint-initdb.d/02_data_products.sql:ro
       - ./platform/postgres/99_roles.sh:/docker-entrypoint-initdb.d/99_roles.sh:ro
 
+  # Domain: Sales - data warehouse (star schema "dw"), filled by sales_dw_etl
   sales_dw:
     <<: *domain-db
     container_name: sales_dw
@@ -46,6 +58,7 @@ services:
       - ./domains/sales/warehouse/init/01_star_schema.sql:/docker-entrypoint-initdb.d/01_star_schema.sql:ro
       - ./platform/postgres/99_roles.sh:/docker-entrypoint-initdb.d/99_roles.sh:ro
 
+  # Loads the warehouse in one transaction: any error = nothing changes
   sales_dw_etl:
     image: postgres:${POSTGRES_VERSION}
     restart: "no"
@@ -59,7 +72,7 @@ services:
     volumes:
       - ./domains/sales/warehouse/etl:/etl:ro
       - ./domains/sales/warehouse/reference:/reference:ro
-      - ./domains/sellers/data:/sources/sellers:ro
+      - ./domains/sellers/data:/sources/sellers:ro   # data products of Sellers (HR)
     depends_on:
       sales_dw:
         condition: service_healthy
@@ -84,7 +97,7 @@ services:
       - ./domains/inventory/init/03_data_products.sql:/docker-entrypoint-initdb.d/03_data_products.sql:ro
       - ./platform/postgres/99_roles.sh:/docker-entrypoint-initdb.d/99_roles.sh:ro
 
-  # Domain: Reviews (MongoDB)
+  # Domain: Reviews (MongoDB + FastAPI); the .js seed files run on an empty volume
   reviews_db:
     image: mongo:${MONGO_VERSION}
     restart: unless-stopped
@@ -94,22 +107,23 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-      start_period: 120s
-    command:
+      start_period: 120s   # the first seed can be slow during a full start
+    command:               # one argument per element
       - --wiredTigerCacheSizeGB
       - "0.25"
     container_name: reviews_db
-    ports: ["127.0.0.1:27017:27017"]
+    ports: ["127.0.0.1:27017:27017"]   # no password -> reachable only from this computer
     volumes:
       - reviews_data:/data/db
       - ./domains/reviews/init:/docker-entrypoint-initdb.d:ro
 
+  # Data products /reviews and /ratings; docs at http://localhost:8000/docs
   reviews_api:
     build: ./domains/reviews/service
     container_name: reviews_api
     restart: unless-stopped
     networks: [ mesh-net ]
-    healthcheck:
+    healthcheck:   # the image has no curl, so Python calls /health
       test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
       interval: 5s
       timeout: 5s
@@ -121,6 +135,8 @@ services:
       reviews_db:
         condition: service_healthy
 
+  # PostgREST: every view of schema dp becomes a REST endpoint, no code.
+  # Logs in as authenticator, answers anonymous requests as web_anon.
   sales_api:
     image: postgrest/postgrest:${POSTGREST_VERSION}
     container_name: sales_api
@@ -151,6 +167,12 @@ services:
       inventory_db:
         condition: service_healthy
 
+  # ===================================================================
+  # 2. PLATFORM - the data chain (one-off jobs)
+  # ===================================================================
+
+  # Builds analytics.staged.duckdb from the products that passed their tests
+  # (not yet visible to consumers - see integration_publish)
   integration:
     build: ./platform/integration
     restart: "no"
@@ -159,7 +181,7 @@ services:
       ANALYST_PASSWORD: ${ANALYST_PASSWORD}
     volumes:
       - analytics:/data
-      - ./domains:/domains:ro
+      - ./domains:/domains:ro        # contracts say what to copy and from where
     depends_on:
       sales_db:
         condition: service_healthy
@@ -169,9 +191,15 @@ services:
         condition: service_healthy
       sales_dw_etl:
         condition: service_completed_successfully
-      contract_tests_source:
+      contract_tests_source:         # quality gate
         condition: service_completed_successfully
 
+  # ===================================================================
+  # 3. CONSUMERS
+  # ===================================================================
+
+  # Evidence: npm install -> wait up to 3 min for analytics.duckdb -> load each
+  # source on its own (one failing source does not stop the others) -> dev server
   evidence:
     image: node:${NODE_VERSION}
     restart: unless-stopped
@@ -179,7 +207,7 @@ services:
     working_dir: /app
     command: ["sh", "-c", "npm install --no-audit --no-fund && i=0; until [ -f analytics/analytics.duckdb ] || [ $$i -ge 36 ]; do echo 'Waiting for analytics.duckdb ...'; sleep 5; i=$$((i+1)); done; for s in sources/*/; do npx evidence sources --sources $$(basename $$s) || true; done; npm run dev -- --host 0.0.0.0 --port 3000"]
     environment:
-      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"   # see file changes made on Windows
       EVIDENCE_SOURCE__sales__password: ${ANALYST_PASSWORD}
       EVIDENCE_SOURCE__inventory__password: ${ANALYST_PASSWORD}
       EVIDENCE_SOURCE__sales_dw__password: ${ANALYST_PASSWORD}
@@ -189,6 +217,7 @@ services:
       - analytics:/app/analytics:ro
     ports: ["3000:3000"]
 
+  # Superset metadata (users, charts, dashboards)
   superset_db:
     image: postgres:${POSTGRES_VERSION}
     container_name: superset_db
@@ -206,6 +235,7 @@ services:
       timeout: 5s
       retries: 20
 
+  # Admin account, dashboard from git, read-only connections (init.sh)
   superset_init:
     build:
       context: ./platform/superset
@@ -243,6 +273,10 @@ services:
       superset_init:
         condition: service_completed_successfully
 
+  # ===================================================================
+  # 2. PLATFORM - data catalogue (Amundsen, UI at :5000)
+  # ===================================================================
+
   amundsen_neo4j:
     image: neo4j:${NEO4J_VERSION}
     networks: [mesh-net]
@@ -265,7 +299,7 @@ services:
     restart: unless-stopped
     environment:
       discovery.type: single-node
-      xpack.security.enabled: "false"
+      xpack.security.enabled: "false"   # ES 8 enables TLS + passwords by default
       ES_JAVA_OPTS: -Xms512m -Xmx512m
     volumes:
       - catalog_search:/usr/share/elasticsearch/data
@@ -285,7 +319,7 @@ services:
       PROXY_PORT: "7687"
       CREDENTIALS_PROXY_USER: neo4j
       CREDENTIALS_PROXY_PASSWORD: ${NEO4J_PASSWORD}
-    healthcheck:
+    healthcheck:   # Amundsen images have no curl/wget
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/healthcheck')"]
       interval: 5s
       timeout: 5s
@@ -331,6 +365,7 @@ services:
       amundsen_search:
         condition: service_healthy
 
+  # Fills the catalogue from the product folders only (no database access)
   catalog_loader:
     build: ./platform/catalog
     restart: "no"
@@ -345,6 +380,14 @@ services:
       amundsen_metadata:
         condition: service_healthy
 
+  # ===================================================================
+  # 2. PLATFORM - contracts and the quality gate (one-off jobs)
+  # ===================================================================
+  # Three jobs, one script (platform/contracts/run.py), mode in "command".
+  # The image has no shell, so the entrypoint calls Python directly.
+
+  # Quality gate: validate all product folders, test every source product;
+  # results per product in /data/contract_results (exit 0 even if one fails)
   contract_tests_source:
     image: datacontract/cli:${DATACONTRACT_VERSION}
     restart: "no"
@@ -371,6 +414,7 @@ services:
       contract_descriptions:
         condition: service_completed_successfully
 
+  # Tests consumer products in the staged file, before anyone can see them
   contract_tests_consumer:
     image: datacontract/cli:${DATACONTRACT_VERSION}
     restart: "no"
@@ -402,6 +446,7 @@ services:
       contract_tests_consumer:
         condition: service_completed_successfully
 
+  # Descriptions from the contracts -> COMMENT ON (needs the owner login)
   contract_descriptions:
     image: datacontract/cli:${DATACONTRACT_VERSION}
     restart: "no"
@@ -419,18 +464,20 @@ services:
         condition: service_healthy
       inventory_db:
         condition: service_healthy
-      sales_dw_etl:
+      sales_dw_etl:   # the ETL recreates dp.book_sales
         condition: service_completed_successfully
 
+# Services reach each other by service name; only "ports" are open to the host
 networks:
   mesh-net:
 
+# "docker compose down -v" deletes the volumes (init scripts run again)
 volumes:
   sales_data:
   sales_dw_data:
   inventory_data:
   reviews_data:
-  analytics:
+  analytics:              # analytics.duckdb + contract test results
   evidence_node_modules:
   superset_data:
   catalog_search:

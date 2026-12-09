@@ -7,13 +7,13 @@
 # It is a shell script and not plain SQL because the passwords come
 # from environment variables, which a .sql file cannot read.
 #
-#   analyst_ro     read-only login for analytics tools (DuckDB, Superset)
+#   analyst_ro     read-only login for consumers (integration, contract
+#                  tests, Evidence, Superset)
 #   web_anon       role used by PostgREST for anonymous API requests
 #   authenticator  login used by PostgREST; it then switches to web_anon
 #
 # All three can read ONLY the "dp" schema (the domain's data products),
-# never the internal "public" or "warehouse" tables.
-# Stage 2 (authorization): more roles, chosen by JWT tokens in PostgREST.
+# never the internal tables ("public", "dw", "staging").
 # =====================================================================
 
 psql -v ON_ERROR_STOP=1 \
@@ -27,6 +27,7 @@ GRANT web_anon TO authenticator;
 
 GRANT USAGE ON SCHEMA dp TO analyst_ro, web_anon;
 GRANT SELECT ON ALL TABLES IN SCHEMA dp TO analyst_ro, web_anon;
+-- also views created later (e.g. by the warehouse ETL)
 ALTER DEFAULT PRIVILEGES IN SCHEMA dp GRANT SELECT ON TABLES TO analyst_ro, web_anon;
 SQL
 

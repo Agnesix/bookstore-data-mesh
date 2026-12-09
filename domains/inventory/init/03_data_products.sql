@@ -10,6 +10,7 @@
 CREATE SCHEMA IF NOT EXISTS dp;
 COMMENT ON SCHEMA dp IS 'Data products of the Inventory domain (public interface).';
 
+-- stock_status: 0 copies = out_of_stock, 1-4 = low, 5+ = ok
 CREATE VIEW dp.stock_levels AS
 SELECT isbn,
        quantity_in_stock,
