@@ -4,6 +4,9 @@ A working skeleton of a **data mesh** for a fictional bookstore, built for an en
 Everything runs locally with Docker, uses only free tools and is rebuilt from text files in this
 repository (SQL, YAML, CSV, Markdown) – no binary database files, no manual setup in the UI.
 
+Start with the hands-on tutorial [`docs/TUTORIAL.md`](docs/TUTORIAL.md): it starts the
+system step by step and explains every part with small exercises.
+
 ## What is a data mesh (in one paragraph)
 
 In a classic setup, one central team copies the data of the whole company into one warehouse.
@@ -155,6 +158,8 @@ Dashed elements are planned (not built yet).
   the integration job from the contracts and product descriptions, table `mesh.data_products`), and
   a "business card" page for each domain; Sales, Inventory and
   the warehouse are read directly from the domain, so a failure of one domain affects only its page.
+  The page **Business questions** answers the questions of the bookstore case with plain SQL on
+  published products only (`dp.book_sales`, `book_overview`).
 - **Superset** (`superset/`) – SQL Lab and charts for self-service; the dashboard is stored as YAML
   and imported at start-up.
 
@@ -178,21 +183,27 @@ platform/
   superset/           Superset image, init script, dashboard export
 templates/
   data-product/       template + guide for adding a data product
-docker-compose.yml
-.env.example
+docs/
+  TUTORIAL.md         hands-on tutorial for students
+docker-compose.yml    all services (with comments)
+.env.example          versions and passwords (copy to .env)
 ```
 
 ## How to run
 
-Requirements: Docker Desktop (with Docker Compose v2) and about **4 GB of memory** for Docker.
+Requirements: Docker Desktop (with Docker Compose v2), at least **4 GB of memory** for Docker
+and about **10 GB of free disk space**. Commands are for PowerShell (on macOS / Linux use `cp`
+instead of `Copy-Item`).
 
-1. Create the configuration file and change every `change_it` value
-   (use letters and digits only – the passwords are put into connection URLs):
+1. Get the code and create the configuration file:
    ```powershell
+   git clone https://github.com/Agnesix/bookstore-data-mesh.git
+   cd bookstore-data-mesh
    Copy-Item .env.example .env
    ```
-2. Start everything (the first start takes several minutes: images are built and Evidence
-   installs its packages):
+   Open `.env` and change every `change_it` value (letters and digits only – the passwords are
+   put into connection URLs).
+2. Start everything (the first start takes several minutes: images are downloaded and built):
    ```powershell
    docker compose up -d --build
    ```
@@ -203,6 +214,8 @@ Requirements: Docker Desktop (with Docker Compose v2) and about **4 GB of memory
    ```powershell
    docker compose ps -a
    ```
+4. Open http://localhost:3000 (Evidence needs a few more minutes on the first start to install its
+   packages and load the data). All addresses are listed under [Where to look](#where-to-look).
 
 Useful commands:
 
@@ -212,15 +225,19 @@ Useful commands:
 | Reload the Sales warehouse (then its descriptions) | `docker compose up sales_dw_etl contract_descriptions` |
 | Refresh the catalogue | `docker compose up catalog_loader` |
 | Reload Evidence data | `docker compose restart evidence` |
+| Check only the product files (no database needed) | `docker compose run --rm --no-deps contract_tests_source validate` |
+| Log of one job or service | `docker compose logs <service>` |
+| Stop (data is kept) / start again | `docker compose stop` / `docker compose up -d` |
 | Start from scratch (deletes all data volumes) | `docker compose down -v; docker compose up -d --build` |
 
 Database init scripts run only on an empty volume – after changing them, recreate the volume.
+Common problems and their fixes: [tutorial – When something goes wrong](docs/TUTORIAL.md#when-something-goes-wrong).
 
 ## Where to look
 
 | Service | Address | Login |
 |---|---|---|
-| Evidence dashboards | http://localhost:3000 (list of all products: http://localhost:3000/data-products) | – |
+| Evidence dashboards | http://localhost:3000 (all products: /data-products, business questions: /business-questions) | – |
 | Superset | http://localhost:8088 | `admin` / `SUPERSET_ADMIN_PASSWORD` |
 | Amundsen catalogue | http://localhost:5000 | – |
 | Reviews API (Swagger) | http://localhost:8000/docs | – |

@@ -140,7 +140,8 @@ def product_records(folder: str) -> list:
         columns = [ColumnMetadata(p["name"], column_description(p),
                                   p.get("physicalType") or p.get("logicalType") or "unknown", i)
                    for i, p in enumerate(obj.get("properties") or [])]
-        key = f"{database}://{domain}.{label}/{name}"  # Amundsen's table key format
+        # Amundsen's table key database://cluster.schema/table (cluster = domain, schema = label)
+        key = f"{database}://{domain}.{label}/{name}"
         records.append(TableMetadata(database=database, cluster=domain, schema=label, name=name,
                                      description=obj.get("description") or details.get("description"),
                                      columns=columns, is_view=obj.get("physicalType") == "view",

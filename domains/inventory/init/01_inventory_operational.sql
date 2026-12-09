@@ -1,3 +1,5 @@
+-- Domain: INVENTORY | Operational system (pg_dump; internal schema "public").
+
 --
 -- PostgreSQL database dump
 --

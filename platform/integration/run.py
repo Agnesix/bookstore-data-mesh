@@ -63,6 +63,7 @@ def ident(name: str) -> str:
 
 
 def contract_paths() -> list:
+    """Every contract in domains/ - the product folders are the only registry."""
     patterns = [os.path.join(DOMAINS_DIR, "*", "products", "*", "datacontract.odcs.yaml"),
                 os.path.join(DOMAINS_DIR, "*", "*", "products", "*", "datacontract.odcs.yaml")]
     return sorted(p for pattern in patterns for p in glob.glob(pattern))
@@ -124,7 +125,7 @@ def source_relation(con, server: dict, physical_name: str, attached: dict) -> st
     kind = server["type"]
     if kind in ("postgres", "postgresql"):
         key = (server["host"], server.get("port", 5432), server["database"])
-        if key not in attached:
+        if key not in attached:   # one ATTACH per database, as analyst_ro (sees only dp)
             alias = f"src_{len(attached)}"
             con.execute(f"""
                 CREATE SECRET {alias}_secret (
@@ -167,7 +168,7 @@ def copy_products(con, results, state: dict) -> None:
         con.execute(f"CREATE SCHEMA IF NOT EXISTS {ident(schema)}")
         rel = rel_of(path)
         status, reason = test_status(results, rel)
-        if status != "passed":
+        if status != "passed":   # quality gate: reuse the last published copy
             kept = all(copy_last_good(con, has_live, schema, obj.get("physicalName", obj["name"]))
                        for obj in contract["schema"])
             state[rel] = (status, reason, "last good copy" if kept else "missing")
@@ -178,6 +179,7 @@ def copy_products(con, results, state: dict) -> None:
         for obj in contract["schema"]:
             name = obj.get("physicalName", obj["name"])
             props = obj.get("properties", [])
+            # governance: personal data (restricted) never reaches the analytics layer
             public = [p for p in props if p.get("classification") != "restricted"]
             skipped = [p["name"] for p in props if p.get("classification") == "restricted"]
             columns = ", ".join(ident(p["name"]) for p in public)
@@ -283,12 +285,13 @@ def publish() -> int:
     for leftover in (STAGED_PATH + ".wal",):
         if os.path.exists(leftover):
             os.remove(leftover)
-    os.replace(STAGED_PATH, OUTPUT_PATH)
+    os.replace(STAGED_PATH, OUTPUT_PATH)   # atomic: readers see the old or the new file
     print(f"Published: {STAGED_PATH} -> {OUTPUT_PATH}")
     return 0
 
 
 def build() -> int:
+    """Steps 1-5 of the module docstring; works in a temporary file until done."""
     if not ANALYST_PASSWORD:
         print("ANALYST_PASSWORD is not set")
         return 1

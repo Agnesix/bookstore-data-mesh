@@ -25,6 +25,8 @@ FROM public.book b
 GROUP BY b.isbn, b.title, b.genre;
 
 -- Sales lines: one row = one book on one bill
+-- The seller's PIN (personal data) stays inside the domain: the view shows a
+-- pseudonym from this mapping table, numbered in md5(pin) order so it reveals nothing.
 CREATE TABLE public.seller_pseudonym
 (
     seller_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

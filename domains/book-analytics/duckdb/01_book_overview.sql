@@ -10,6 +10,7 @@
 
 CREATE SCHEMA book_analytics;
 
+-- LEFT JOINs from sales.books: every book stays, even without sales, stock or reviews
 CREATE TABLE book_analytics.book_overview AS
 SELECT b.isbn,
        b.title,
