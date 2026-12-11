@@ -248,6 +248,10 @@ Common problems and their fixes: [tutorial – When something goes wrong](docs/T
 | Sales warehouse SQL | `localhost:5435`, database `sales_dw` | `analyst_ro` / `ANALYST_PASSWORD` |
 | MongoDB (local only) | `127.0.0.1:27017` | – |
 
+The `http://` addresses open in a browser. The SQL and MongoDB rows are database ports, not web
+pages – a browser shows an error there even when the database works; connect with a database
+client instead (`psql` as below, DBeaver, pgAdmin, MongoDB Compass).
+
 Example – a consumer sees the product but not the domain's internal tables:
 
 ```powershell
