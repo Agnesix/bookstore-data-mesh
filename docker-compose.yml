@@ -198,14 +198,14 @@ services:
   # 3. CONSUMERS
   # ===================================================================
 
-  # Evidence: npm install -> wait up to 3 min for analytics.duckdb -> load each
-  # source on its own (one failing source does not stop the others) -> dev server
+  # Evidence: npm install -> load_sources.sh (wait for analytics.duckdb, load each
+  # source on its own) -> dev server
   evidence:
     image: node:${NODE_VERSION}
     restart: unless-stopped
     networks: [ mesh-net ]
     working_dir: /app
-    command: ["sh", "-c", "npm install --no-audit --no-fund && i=0; until [ -f analytics/analytics.duckdb ] || [ $$i -ge 36 ]; do echo 'Waiting for analytics.duckdb ...'; sleep 5; i=$$((i+1)); done; for s in sources/*/; do npx evidence sources --sources $$(basename $$s) || true; done; npm run dev -- --host 0.0.0.0 --port 3000"]
+    command: ["sh", "-c", "npm install --no-audit --no-fund && sh load_sources.sh; npm run dev -- --host 0.0.0.0 --port 3000"]
     environment:
       CHOKIDAR_USEPOLLING: "true"   # see file changes made on Windows
       EVIDENCE_SOURCE__sales__password: ${ANALYST_PASSWORD}
