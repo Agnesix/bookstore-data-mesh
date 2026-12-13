@@ -49,6 +49,11 @@ Wait until the long-running services are `running` / `healthy` and every one-off
 Evidence (http://localhost:3000) needs a few more minutes on the first start, because it installs
 its npm packages.
 
+**Little disk space or memory?** Start the system in parts instead – see
+[README – Start in parts](../README.md#start-in-parts-less-disk-space-or-memory). Step 1 (domains +
+data chain) is enough for Lessons 1–6 and 8 (the Evidence pages they mention need step 2); Lesson 7
+needs steps 2–4.
+
 > **Exit code** = how a program reports its result: `0` means success, anything else means an error.
 > Docker Compose uses it to decide whether the next job may start.
 
@@ -341,7 +346,3 @@ docker compose down -v     # remove containers AND data volumes (next start rebu
 - [`README.md`](../README.md) – overview, architecture diagram, versions, limitations.
 - [`docker-compose.yml`](../docker-compose.yml) – every service, with short comments.
 - `domains/*/products/*/` – all contracts and product descriptions.
-
-**Questions to think about:** What would change if every domain ran on its own server? Why does the
-platform copy products 1:1 and leave joins to consumer domains? What does the "last good copy" rule
-protect, and what can still go wrong on the very first start?

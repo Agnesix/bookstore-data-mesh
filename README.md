@@ -217,6 +217,22 @@ PowerShell (on macOS / Linux use `cp` instead of `Copy-Item`).
 4. Open http://localhost:3000 (Evidence needs a few more minutes on the first start to install its
    packages and load the data). All addresses are listed under [Where to look](#where-to-look).
 
+### Start in parts (less disk space or memory)
+
+`docker compose up` with service names starts only those services and what they depend on. Start
+the parts in this order; each one can be added later without restarting the others.
+
+| Step | Command | Starts | Disk (images) |
+|---|---|---|---|
+| 1. Domains + data chain (the core) | `docker compose up -d --build integration_publish sales_api inventory_api` | domain databases, REST APIs (:3001, :3002, :8000), ETL → contract tests → integration → publishing | ~4 GB |
+| 2. Evidence dashboards | `docker compose up -d evidence` | http://localhost:3000 | ~2.3 GB |
+| 3. Superset (optional) | `docker compose up -d --build superset` | http://localhost:8088 | ~1.4 GB |
+| 4. Amundsen catalogue (optional) | `docker compose up -d --build catalog_loader amundsen_frontend` | http://localhost:5000 | ~5 GB, ~1.6 GB of memory |
+
+After step 1 every job in `docker compose ps -a` should show `Exited (0)` and
+`docker compose logs integration_publish` should end with `Published: ...`.
+A plain `docker compose up -d` (without service names) starts everything again, Amundsen included.
+
 Useful commands:
 
 | What | Command |
