@@ -15,7 +15,7 @@ experience needed.
 | You need | Notes |
 |---|---|
 | Docker Desktop (with Docker Compose v2) | Windows, macOS or Linux. Give Docker **at least 4 GB of memory** (Settings → Resources). |
-| About 10 GB of free disk space | for images and data volumes |
+| About 15 GB of free disk space | images take ~12 GB, data volumes ~1.5 GB |
 | Git | to clone the repository |
 | A browser | all user interfaces are web pages |
 

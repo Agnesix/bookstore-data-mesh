@@ -192,8 +192,8 @@ docker-compose.yml    all services (with comments)
 ## How to run
 
 Requirements: Docker Desktop (with Docker Compose v2), at least **4 GB of memory** for Docker
-and about **10 GB of free disk space**. Commands are for PowerShell (on macOS / Linux use `cp`
-instead of `Copy-Item`).
+and about **15 GB of free disk space** (images ~12 GB, data ~1.5 GB). Commands are for
+PowerShell (on macOS / Linux use `cp` instead of `Copy-Item`).
 
 1. Get the code and create the configuration file:
    ```powershell
