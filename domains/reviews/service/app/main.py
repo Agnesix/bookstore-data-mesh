@@ -31,7 +31,12 @@ def health():
 
 @app.get("/reviews", tags=["reviews"])
 def list_reviews(isbn: str | None = None, min_rating: int | None = None):
-    """Returns reviews, optionally only for one book by (?isbn=...) or/and (?min_rating=...)."""
+    """Returns reviews, optionally only for one book (?isbn=...) and/or with a minimum rating (?min_rating=...).
+
+    Without any filter it returns all reviews (about 7,500) at once - the platform reads the whole
+    product this way. This docs page cannot display such a long answer, so here try it with an isbn,
+    e.g. 972-13-4684-165-0.
+    """
     query = {}
     if isbn:
         query["isbn"] = isbn

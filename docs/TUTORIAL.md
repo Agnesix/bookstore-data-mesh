@@ -3,6 +3,7 @@
 A hands-on walk through the project for a student who has never seen it. You start the whole system
 on your own computer, then go through short lessons. Each one shows one data mesh idea, tells you
 where the code is, and ends with a small exercise.
+Answers to the exercises are in [`TUTORIAL_ANSWERS.md`](TUTORIAL_ANSWERS.md) – try first, then check.
 
 **Time:** about 2 hours (plus 5–10 minutes for the first start).
 **You need to know:** basic SQL and how to type commands in a terminal. No Python or Docker
@@ -48,6 +49,8 @@ Wait until the long-running services are `running` / `healthy` and every one-off
 `contract_tests_consumer`, `integration_publish`, `superset_init`, `catalog_loader`.
 Evidence (http://localhost:3000) needs a few more minutes on the first start, because it installs
 its npm packages.
+Something failed or looks wrong? See [When something goes wrong](#when-something-goes-wrong) at the end of
+this tutorial.
 
 **Little disk space or memory?** Start the system in parts instead – see
 [README – Start in parts](../README.md#start-in-parts-less-disk-space-or-memory). Step 1 (domains +
@@ -56,6 +59,23 @@ needs steps 2–4.
 
 > **Exit code** = how a program reports its result: `0` means success, anything else means an error.
 > Docker Compose uses it to decide whether the next job may start.
+
+### Docker commands used in this tutorial
+
+You do not need to know Docker for the lessons, but it helps to know what the commands do.
+A **service** is one part of the system (a database, an API, a job) described in `docker-compose.yml`;
+a **container** is a running copy of it.
+
+| Command | What it does |
+|---|---|
+| `docker compose up -d --build` | starts every service; `-d` = in the background (you get the terminal back), `--build` = build the project's own images first |
+| `docker compose up <service>` | starts one service (and what it depends on) and shows its output; used for the jobs, e.g. `integration_publish` |
+| `docker compose ps -a` | lists the containers and their state; `-a` = also the jobs that have already finished |
+| `docker compose logs --tail 20 <service>` | shows the output of a service; `--tail 20` = only the last 20 lines (the log keeps every earlier run) |
+| `docker compose restart <service>` | restarts one service, e.g. `evidence` |
+| `docker compose stop` / `down -v` | stops everything; `down -v` also deletes the containers and the data volumes (a start from zero) |
+| `docker exec -it <container> psql -h localhost -U <user> -d <database>` | opens the `psql` SQL client inside a database container: `-it` = interactive (you can type), `-U` = user name, `-d` = database, `-h localhost` = log in over the network, so the password is checked |
+| `docker exec <container> psql -U <user> -d <database> -c "<SQL>"` | runs one SQL command and returns; `-c` = the command to run |
 
 ## 2. The big picture
 
@@ -115,6 +135,11 @@ SELECT * FROM public.book;       -- ERROR: permission denied
 \q
 ```
 
+**`psql` tips.** Type one command at a time and end every SQL command with `;` – without it `psql`
+waits for more input (the prompt changes from `=>` to `->`). A long result opens in a pager: scroll
+with the arrows and press `q` to leave it. `\r` clears a half-typed command, `\q` leaves `psql`.
+
+
 **Where is the code?**
 - [`domains/sales/init/02_data_products.sql`](../domains/sales/init/02_data_products.sql) – the views of `dp`.
   They store no data; they are queries over the internal tables, so the domain may change its tables
@@ -135,7 +160,8 @@ The same products are available over REST, without writing any code: PostgREST t
 
 The Reviews domain stores documents in MongoDB and publishes them through its own small API
 (FastAPI). Open http://localhost:8000/docs and try `GET /reviews` and `GET /ratings` with
-**Try it out**.
+**Try it out**. For `GET /reviews` fill in `isbn` (e.g. `972-13-4684-165-0`): without a filter it
+returns all ~7,500 reviews, which the docs page cannot display.
 
 **Where is the code?**
 - PostgREST has no code, only settings: services `sales_api`, `inventory_api` in `docker-compose.yml`.
@@ -197,9 +223,9 @@ docker exec inventory_db psql -U admin -d inventory -c "UPDATE public.stock_leve
 ```
 
 (`admin` is `POSTGRES_USER` from `.env`.) Run the chain again (`docker compose up integration_publish`).
-What to look for:
-- the log of `contract_tests_source` lists `FAILED  inventory/products/stock_levels` with the rule that failed,
-- the log of `integration` says `KEPT LAST GOOD COPY of inventory.dp.stock_levels`,
+What to look for (the logs keep every earlier run too, so look only at the end – `--tail` shows the last lines):
+- `docker compose logs --tail 12 contract_tests_source` lists `FAILED  inventory/products/stock_levels` with the rule that failed,
+- `docker compose logs --tail 25 integration` says `KEPT LAST GOOD COPY of inventory.dp.stock_levels`,
 - the *Data products* page (after `docker compose restart evidence`) shows the product as failed,
 - the REST API http://localhost:3002/stock_levels?isbn=eq.972-13-4684-165-0 still shows `-1`:
   the gate protects the analytics layer, not the domain's own system.
@@ -240,7 +266,7 @@ and its contract `domains/sellers/products/salespeople/datacontract.odcs.yaml`: 
 `restricted`? The table `mesh.data_products` is the list of all products, made from the contracts
 and descriptions; Evidence shows it on the *Data products* page.
 
-**Exercise.** Run `docker compose logs integration` and find the line that says which columns were
+**Exercise.** Run `docker compose logs --tail 25 integration` and find the line that says which columns were
 not copied.
 
 ## Lesson 6 – A consumer-aligned product
@@ -332,6 +358,10 @@ it again. You create a view and copy two YAML files – tests, integration, cata
 | A `.sh` file fails with `\r: command not found` | the file got Windows line endings; the repository forces LF (`.gitattributes`) – clone again or convert the file |
 | Port already in use | another program uses 3000, 5000, 8000, 8088 or 5433–5435; stop it or change the left number in `ports` |
 | Everything is slow / containers restart | give Docker more memory |
+| Building `superset` fails with `unable to find user root: no matching entries in passwd file` | a damaged copy of the base image in the Docker cache: `docker builder prune -af`, `docker pull apache/superset:6.1.0`, then `docker compose up -d --build superset`. `docker compose build --progress=plain superset` shows the full error message |
+| `docker compose ps` returns `500 Internal Server Error` right after the start | Docker Desktop is overloaded while everything starts; wait a minute and try again |
+| `permission denied` when a container mounts a folder (e.g. `/app/analytics`) | the repository may be in a protected folder such as `C:\Windows\System32` (the default folder of a terminal opened as administrator); clone it again into your own folder, e.g. `Documents` |
+| The disk is full during the first start | start the system in parts ([README – Start in parts](../README.md#start-in-parts-less-disk-space-or-memory)); `docker system df` shows how much space Docker uses |
 
 ## Stop and clean up
 
